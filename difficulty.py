@@ -38,7 +38,8 @@ DIFFICULTIES = {
         'player_health': 6,
         'starting_ammo': 18,
         'max_ammo': 18,
-        'ammo_per_kill': 4,
+        'ammo_per_kill': 3,
+        'tank_ammo_per_kill': 4,
         'damage_cooldown': 1.2,
 
         'thruster_multiplier': 0.70,
@@ -60,7 +61,8 @@ DIFFICULTIES = {
         'player_health': 5,
         'starting_ammo': 16,
         'max_ammo': 16,
-        'ammo_per_kill': 4,
+        'ammo_per_kill': 3,
+        'tank_ammo_per_kill': 4,
         'damage_cooldown': 1.0,
 
         'thruster_multiplier': 0.65,
@@ -109,7 +111,7 @@ STORY_DIFFICULTIES = {
         'collector_cockpit_health': 7,
         'collector_interval_multiplier': 0.87,
         'collector_aim_lead': 0.55,
-        'survival_spawn_interval_multiplier': 1.12,
+        'survival_spawn_interval_multiplier': 1.20,
         'survival_active_limit_reduction': 1,
     }
 }

@@ -21,9 +21,9 @@ class ArcadeAudio:
         "part_pickup": "interface/kenney/select_006.ogg",
         "part_attached": "interface/kenney/confirmation_002.ogg",
         "wave_fault": "interface/kenney/glitch_003.ogg",
-        "warning": "warnings/system_computer_noise.ogg",
         "boss_spawn": "interface/kenney/glitch_004.ogg",
         "boss_phase": "warnings/system_force_field.ogg",
+        "warning": "warnings/double_alert_twice.wav",
     }
 
 
@@ -60,6 +60,8 @@ class ArcadeAudio:
         sound = self.sounds.get(name)
         if sound is not None:
             try:
+                if name == 'warning' and sound.get_num_channels():
+                    return
                 sound.play()
             except pygame.error:
                 pass

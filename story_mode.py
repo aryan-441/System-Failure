@@ -47,6 +47,7 @@ class StoryMode:
     final_shot_interval = 1.8
     final_charged_shot_interval = 0.95
     survival_duration = 35.0
+    adaptive_core_ammo_limit = 44
     survival_retreat_duration = 2.65
     retreating_attack_duration = 15.0
     returning_charge_duration = 1.5
@@ -85,6 +86,7 @@ class StoryMode:
         self.boss.is_boss = True
         self.boss.is_adaptive_boss = True
         self.boss.health = self.boss.max_health = 9
+        self.core_damage = 0
         self.boss.speed = player.speed
         self.boss.rect.size = (64, 64)
         self.boss.rect.center = self.boss.position
@@ -781,6 +783,17 @@ class StoryMode:
             for bullet in bullets
         )
 
+    def damage_core(self, amount):
+        previous_health = self.boss.health
+        defeated = self.boss.take_damage(amount)
+        if self.phase != StoryPhase.SURVIVAL:
+            self.core_damage += previous_health - max(0, self.boss.health)
+        return defeated
+
+    def claim_core_ammo(self):
+        awards, self.core_damage = divmod(self.core_damage, 5)
+        return awards * 3
+
     def hit_boss(self, impact, effects, audio):
         if self.shielded or (self.phase == StoryPhase.FINAL_BOSS
                              and (self.final_boss_phase < 3 or self.fury_boss_locked)):
@@ -789,7 +802,7 @@ class StoryMode:
             self.shield_flash = 0.22
             effects.sparks(impact, 9, (140, 235, 255))
         else:
-            self.boss.take_damage(1)
+            self.damage_core(1)
             effects.hit_enemy(self.boss)
             if self.phase == StoryPhase.FINAL_BOSS and self.boss.health <= 0:
                 self.boss.health = 0
@@ -819,6 +832,7 @@ class StoryMode:
         self.boss.rect.center = self.boss.position
         self.boss.speed = 78
         self.boss.health = self.boss.max_health = self.difficulty_settings['survival_boss_health'] if survival else 32
+        self.core_damage = 0
         self.shielded = survival
         self.repair_timer = 0.0
         self.boss.is_boss = True
@@ -1154,6 +1168,9 @@ class StoryMode:
         if self.phase in (StoryPhase.COLLECTOR_FIGHT, StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
             health_limit = min(health_limit, self.difficulty_settings['collector_cockpit_health'])
             ammo_limit = max(ammo_limit, math.ceil(self.collector.max_health * self.difficulty_settings['collector_ammo_per_hp']))
+        elif self.phase in (StoryPhase.SURVIVAL, StoryPhase.FINAL_BOSS, StoryPhase.SURVIVAL_COMPLETE,
+                            StoryPhase.RETURNING_CORES, StoryPhase.SECOND_DEFEAT, StoryPhase.COLLECTOR_FORMATION):
+            ammo_limit = max(ammo_limit, self.adaptive_core_ammo_limit)
         if 'EXPANDED_MAGAZINE' in self.recovered_upgrades:
             ammo_limit += 4
         return max(1, health_limit), max(1, ammo_limit)
@@ -1222,6 +1239,8 @@ class StoryMode:
             self.recovery_step = RecoveryStep.PICKUP
             self.wave_clear_timer = 2.0
             audio.play('wave_clear')
+            return True
+        return False
 
     def update_pickup(self,player, audio):
         if self.phase != StoryPhase.RECOVERY:

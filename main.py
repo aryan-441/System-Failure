@@ -1,5 +1,6 @@
 
 '''HAVEN GAMEJAM'''
+from math import ceil
 import random
 import sys
 
@@ -19,6 +20,7 @@ from enemy_spacing import separate_enemies
 from difficulty import DIFFICULTIES, DEFAULT_DIFFICULTY, ARCADE_TANK_COOLDOWN, ARCADE_TANK_CHANCE
 from story_mode import StoryMode, StoryPhase, RecoveryStep
 from story_visuals import draw_shield, draw_minion_arrival
+import perk_shop
 
 try:
     pygame.mixer.pre_init(22050, -16, 1, 512)
@@ -34,6 +36,8 @@ background = SpaceBackground(WIDTH, HEIGHT)
 effects = ArcadeEffects()
 audio = ArcadeAudio()
 running = True
+shop_data = perk_shop.load_save()
+perk_activation_failed = False
 
 
 def draw_menu_choice(rect, label, detail, shortcut, accent, label_font, detail_font, hovered):
@@ -55,6 +59,26 @@ def draw_menu_choice(rect, label, detail, shortcut, accent, label_font, detail_f
     screen.blit(hint, hint.get_rect(center=keycap.center))
 
 
+def arcade_run_perks():
+    global perk_activation_failed
+    perk_activation_failed = False
+    try:
+        return perk_shop.take_run_perks(shop_data)
+    except OSError:
+        perk_activation_failed = True
+        return set()
+
+
+def activate_aegis():
+    global aegis_timer
+    if 'aegis' not in owned_perks or aegis_timer > 0:
+        return False
+    aegis_timer = 30.0
+    effects.sparks(player.position, 18, (100, 220, 255))
+    audio.play('core_shield')
+    return True
+
+
 def choose_difficulty(story_only=False, arcade_only=False):
     mode = 'story' if story_only else 'arcade' if arcade_only else None
     title_font = pygame.font.Font(None, 96)
@@ -71,19 +95,31 @@ def choose_difficulty(story_only=False, arcade_only=False):
     difficulty_rects = [pygame.Rect(WIDTH // 2 - 228, 198 + index * 76, 456, 65)
                         for index in range(len(difficulties))]
     back_rect = pygame.Rect(WIDTH // 2 - 228, 445, 120, 35)
+    shop_rect = pygame.Rect(0, 0, 245, 26)
+    inventory_rect = pygame.Rect(0, 0, 245, 26)
     previous_cursor = pygame.mouse.set_visible(True)
 
     try:
         while True:
             background.update(min(clock.tick(FPS) / 1000, 0.05))
 
-            for event in pygame.event.get():
+            while (event := pygame.event.poll()).type != pygame.NOEVENT:
                 if event.type == pygame.QUIT:
                     return None
                 is_key = event.type == pygame.KEYDOWN
                 is_click = event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
                 if not is_key and not is_click:
                     continue
+
+                if mode != 'story':
+                    shop_rect.center = (WIDTH // 2 - 128, 215 if mode is None else 180)
+                    inventory_rect.center = (WIDTH // 2 + 128, shop_rect.centery)
+                    open_shop = (is_key and event.key == pygame.K_p) or (is_click and shop_rect.collidepoint(event.pos))
+                    open_inventory = (is_key and event.key == pygame.K_i) or (is_click and inventory_rect.collidepoint(event.pos))
+                    if open_shop or open_inventory:
+                        if not perk_shop.open_perk_shop(screen, clock, background, shop_data, inventory=open_inventory):
+                            return None
+                        continue
 
                 if mode is None:
                     if is_key and event.key == pygame.K_ESCAPE:
@@ -139,6 +175,21 @@ def choose_difficulty(story_only=False, arcade_only=False):
                 pygame.draw.rect(screen, back_colour, back_rect, 1)
                 back = detail_font.render('Esc  Back', True, back_colour)
                 screen.blit(back, back.get_rect(center=back_rect.center))
+
+            if mode != 'story':
+                shop_rect.center = (WIDTH // 2 - 128, 215 if mode is None else 180)
+                inventory_rect.center = (WIDTH // 2 + 128, shop_rect.centery)
+                for rect, label in ((shop_rect, f"Perk Shop [P]  |  {shop_data['credits']} CR"),
+                                    (inventory_rect, 'Perk Inventory [I]')):
+                    hovered = rect.collidepoint(pointer)
+                    text = detail_font.render(label, True, (255, 220, 90))
+                    pygame.draw.rect(screen, (27, 39, 54) if hovered else (12, 25, 41), rect)
+                    screen.blit(text, text.get_rect(center=rect.center))
+
+                selected = perk_shop.PERKS_BY_ID.get(shop_data['selected'])
+                next_perk = selected['name'] if selected else 'None selected'
+                text = detail_font.render(f'Next Arcade perk: {next_perk}', True, (104, 227, 207))
+                screen.blit(text, text.get_rect(center=(WIDTH // 2, 417 if mode is None else 505)))
 
             pygame.display.flip()
     finally:
@@ -218,8 +269,10 @@ reactor_impulse = pygame.Vector2(0, 0)
 reactor_duration = 0.5
 reactor_active = False
 
+owned_perks = set() if story_selected else arcade_run_perks()
+aegis_timer = 0.0
 player = Player(WIDTH/2, HEIGHT/2)
-player.health = difficulty['player_health']
+player.health = difficulty['player_health'] + ('hull' in owned_perks)
 
 story = StoryMode(player, ship_sprites, story_difficulty) if story_selected else None
 enemies = story.opening_enemies(ship_sprites) if story else create_starting_enemies()
@@ -314,13 +367,18 @@ while running:
     effects.update(dt)
     camera_offset = effects.camera_offset()
 
-    for event in pygame.event.get():
+    while (event := pygame.event.poll()).type != pygame.NOEVENT:
         if event.type == pygame.QUIT:
             running = False
 
         if event.type == pygame.KEYDOWN: #restarts
             mission_complete = story and story.phase == StoryPhase.VICTORY
             return_to_menu = event.key == pygame.K_ESCAPE
+            if story is None and player.health <= 0 and event.key in (pygame.K_p, pygame.K_i):
+                if not perk_shop.open_perk_shop(screen, clock, background, shop_data, inventory=event.key == pygame.K_i):
+                    running = False
+                    break
+                continue
             if mission_complete or return_to_menu:
                 if return_to_menu:
                     selection = choose_difficulty()
@@ -411,8 +469,10 @@ while running:
 
                 difficulty = DIFFICULTIES[difficulty_name]
 
+                owned_perks = set() if story_difficulty else arcade_run_perks()
+                aegis_timer = 0.0
                 player = Player(WIDTH/2, HEIGHT/2)
-                player.health = difficulty['player_health']
+                player.health = difficulty['player_health'] + ('hull' in owned_perks)
                 story = StoryMode(player, ship_sprites, story_difficulty) if story_difficulty else None
                 enemies = story.opening_enemies(ship_sprites) if story else create_starting_enemies()
 
@@ -477,6 +537,8 @@ while running:
         if not game_over_sound_played:
             audio.play("game_over")
             game_over_sound_played = True
+            if story is None:
+                owned_perks.clear()
 
         if story:
             title = game_over_font.render('HULL LOST', True, (255, 105, 115))
@@ -513,6 +575,11 @@ while running:
         screen.blit(restart, restart.get_rect(center=(WIDTH/2, HEIGHT/2 + 70)))
         screen.blit(high_score_display, high_score_display.get_rect(center=(WIDTH/2, HEIGHT/2 + 115)))
 
+        perk_menu_hint = small_font.render('P  Perk Shop     I  Perk Inventory', True, (104, 227, 207))
+        screen.blit(perk_menu_hint, perk_menu_hint.get_rect(center=(WIDTH // 2, HEIGHT - 52)))
+        credits_display = small_font.render(f"ARCADE CREDITS: {shop_data['credits']}", True, (255, 220, 90))
+        screen.blit(credits_display, credits_display.get_rect(center=(WIDTH // 2, HEIGHT - 22)))
+
         if new_record:
             record_text = font.render(
                 f"NEW HIGH SCORE! PREVIOUS: {previous_high_score}",
@@ -545,11 +612,13 @@ while running:
             story.player_velocity.update(0, 0)
         if story.phase == StoryPhase.RECOVERY_COMPLETE:
             story.start_final_boss(enemies, bullets, enemy_bullets, audio, survival=True)
+            _, ammo = story.resource_limits(difficulty['player_health'], max_ammo)
             story.last_player_position.update(player.position)
             effects.announce_objective(f'SURVIVE {story.survival_duration:.0f} SECONDS',
                                        'Defeat the Core and all hostiles to finish early')
         elif story.phase == StoryPhase.FINAL_BOSS and not story.final_boss_started:
             story.start_final_boss(enemies, bullets, enemy_bullets, audio)
+            _, ammo = story.resource_limits(difficulty['player_health'], max_ammo)
         elif story.phase == StoryPhase.SURVIVAL:
             story.update_survival_spawns(dt, enemies, ship_sprites, player)
         story.update_final_encounter(dt, enemies, ship_sprites, player, audio)
@@ -563,15 +632,12 @@ while running:
     story_debuffs=story.active_debuffs if story else set()
     story_upgrades = story.recovered_upgrades if story else set()
 
-    current_health_limit = difficulty['player_health']
+    current_health_limit = difficulty['player_health'] + ('hull' in owned_perks)
     current_max_ammo = max_ammo
-    current_ammo_per_kill = 2 if story else ammo_per_kill
+    current_ammo_per_kill = 3 if story else ammo_per_kill
 
     if story:
         current_health_limit, current_max_ammo = story.resource_limits(current_health_limit, current_max_ammo)
-
-    if 'SALVAGE_MODULE' in story_upgrades:
-        current_ammo_per_kill += 1
 
     current_health_limit = max(1,current_health_limit)
     current_max_ammo = max(1, current_max_ammo)
@@ -656,6 +722,9 @@ while running:
         player.speed = PLAYER_SPEED * difficulty['thruster_multiplier']
     else:
         player.speed = PLAYER_SPEED
+
+    if 'thrusters' in owned_perks:
+        player.speed *= 1.12
 
     original_speed = player.speed
 
@@ -763,6 +832,7 @@ while running:
     mouse_buttons = pygame.mouse.get_pressed()
     shot_timer = max(0, shot_timer - dt) #decreases the timer and ensures that the value doesnt become negative
     damage_timer = max(0, damage_timer - dt)
+    aegis_timer = max(0.0, aegis_timer - dt)
     damage_cooldown = difficulty['damage_cooldown']
     if story and story.phase == StoryPhase.RETURNING_CORES:
         damage_cooldown = story.returning_damage_cooldown
@@ -807,7 +877,7 @@ while running:
 
         if direction.length() > 0:
             bullet = Bullet(player.position, direction)
-            if 'SIEGE_CANNON' in story_upgrades:
+            if 'SIEGE_CANNON' in story_upgrades or 'singularity' in owned_perks:
                 bullet.pierce_remaining = 2
             if 'TARGETING_COMPUTER' in story_upgrades:
                 bullet.speed *= 1.15
@@ -817,6 +887,8 @@ while running:
             shot_timer = 0.2
             if 'OVERCLOCKED_WEAPONS' in story_upgrades:
                 shot_timer *= 0.90
+            elif 'loader' in owned_perks:
+                shot_timer *= 0.85
             ammo -= 1
 
             if malfunction == 'WEAPON_OVERHEATING' or 'WEAPON_OVERHEATING' in story_debuffs:
@@ -853,6 +925,9 @@ while running:
             enemy_bullets.remove(bullet)
 
             if (bullet.is_opening_core_shot or damage_timer <= 0) and player.health > 0 and (story is None or story.phase_cloak_timer <= 0):
+                if activate_aegis():
+                    damage_timer = damage_cooldown
+                    continue
                 damage = 1
 
                 if active_malfunction == 'SHIELD_MALFUNCTION' and not getattr(bullet, 'is_collector_shot', False):
@@ -902,6 +977,9 @@ while running:
                     if result == 'FURY':
                         story.begin_fury(enemies, bullets, enemy_bullets, ship_sprites, audio, effects)
                     elif result is True:
+                        previous_ammo = ammo
+                        ammo = min(current_max_ammo, ammo + current_ammo_per_kill)
+                        story.hud.add_gain('AMMO', ammo - previous_ammo)
                         enemies.clear()
                         enemy_bullets.clear()
                     audio.play("hit")
@@ -915,20 +993,34 @@ while running:
                 audio.play("hit")
 
 
-                if enemy.take_damage(1):
+                if story and enemy is story.boss:
+                    defeated = story.damage_core(1)
+                else:
+                    defeated = enemy.take_damage(2 if 'pulse' in owned_perks else 1)
+                if defeated:
+                    wave_cleared = False
                     if story:
-                        story.record_kill(enemy, audio)
+                        wave_cleared = story.record_kill(enemy, audio)
                         story.record_final_kill(enemy, audio, effects)
                         if story.recovery_step == RecoveryStep.PICKUP:
                             enemy_bullets.clear()
                     effects.enemy_destroyed(enemy)
                     audio.play("enemy_down")
-                    if story is None and enemy.is_boss:
-                        audio.play('wave_clear')
+                    kill_ammo = current_ammo_per_kill
+                    if story:
+                        if enemy.enemy_type == 'tank':
+                            kill_ammo = 4
+                        if wave_cleared:
+                            kill_ammo += 3
+                    else:
+                        if enemy.is_boss:
+                            audio.play('wave_clear')
+                            kill_ammo = difficulty.get('tank_ammo_per_kill', kill_ammo)
+                        perk_shop.award(shop_data, 20 if enemy.is_boss else 10)
                     enemies.remove(enemy)
                     score += 100
                     previous_ammo = ammo
-                    ammo = min(current_max_ammo, ammo + current_ammo_per_kill)
+                    ammo = min(current_max_ammo, ammo + kill_ammo)
                     if story:
                         story.hud.add_gain('AMMO', ammo - previous_ammo)
 
@@ -951,6 +1043,15 @@ while running:
 
         if bullet in bullets and bullet.is_off_screen():
             bullets.remove(bullet)
+
+    if story:
+        core_ammo = story.claim_core_ammo()
+        if core_ammo:
+            previous_ammo = ammo
+            ammo = min(current_max_ammo, ammo + core_ammo)
+            story.hud.add_gain('AMMO', ammo - previous_ammo)
+            if ammo > previous_ammo:
+                audio.play('ammo')
 
     collision = False
 
@@ -985,10 +1086,11 @@ while running:
                     if active_malfunction == 'SHIELD_MALFUNCTION':
                         damage = 3
 
-                    player.health = max(minimum_health, player.health - damage)
                     damage_timer = damage_cooldown
-                    effects.player_hit(player.position, damage)
-                    audio.play("player_hit")
+                    if not activate_aegis():
+                        player.health = max(minimum_health, player.health - damage)
+                        effects.player_hit(player.position, damage)
+                        audio.play("player_hit")
 
             elif damage_timer <= 0 and player.health > 0 and (story is None or story.phase_cloak_timer <= 0):
                 if active_malfunction == 'SHIELD_MALFUNCTION':
@@ -996,10 +1098,11 @@ while running:
                 else:
                     damage = 1
 
-                player.health = max(minimum_health, player.health - damage)
                 damage_timer = damage_cooldown
-                effects.player_hit(player.position, damage)
-                audio.play("player_hit")
+                if not activate_aegis():
+                    player.health = max(minimum_health, player.health - damage)
+                    effects.player_hit(player.position, damage)
+                    audio.play("player_hit")
 
             break
 
@@ -1014,6 +1117,9 @@ while running:
     if story and story.phase == StoryPhase.SURVIVAL and player.health > 0:
         if not enemies or story.phase_time >= story.survival_duration:
             story.finish_survival(enemies, bullets, enemy_bullets, effects, audio)
+            previous_ammo = ammo
+            ammo = min(current_max_ammo, ammo + 3)
+            story.hud.add_gain('AMMO', ammo - previous_ammo)
 
     if story and story.phase in (StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
         story.update_docking(player, audio)
@@ -1046,6 +1152,8 @@ while running:
         story.draw_ship(world_surface)
     else:
         ship_sprites.draw_player(world_surface, player, world_mous_pos)
+        if aegis_timer > 29.6:
+            draw_shield(world_surface, player.position, game_time, (aegis_timer - 29.6) * 0.55)
 
     for enemy in enemies:
         use_core_hud = story and enemy is story.boss and story.phase in (StoryPhase.SURVIVAL, StoryPhase.FINAL_BOSS)
@@ -1134,6 +1242,30 @@ while running:
         (190, 200, 225)
     )
     screen.blit(difficulty_text, (20, 180))
+    credits_label = f"CREDITS: {shop_data['credits']}"
+    if shop_data.get('save_pending'):
+        credits_label += ' (save pending)'
+    screen.blit(small_font.render(credits_label, True, (255, 220, 90)), (20, 206))
+    if perk_activation_failed:
+        message = small_font.render('Perk save failed. Selection kept for the next run.', True, (255, 170, 100))
+        screen.blit(message, (20, 232))
+    if owned_perks:
+        perk_color = (104, 227, 207)
+        screen.blit(small_font.render('ACTIVE PERK', True, perk_color), (20, 232))
+        perk_y = 254
+        for perk in perk_shop.PERKS:
+            if perk['id'] not in owned_perks:
+                continue
+            perk_label = perk['name']
+            if perk['id'] == 'aegis':
+                if aegis_timer > 29.6:
+                    perk_label += ' - HIT BLOCKED'
+                elif aegis_timer <= 0:
+                    perk_label += ' - READY'
+                else:
+                    perk_label += f' - {ceil(aegis_timer)}s'
+            screen.blit(small_font.render(perk_label, True, perk_color), (20, perk_y))
+            perk_y += 21
 
     screen.blit(high_score_text, (WIDTH - high_score_text.get_width() - 20, 20))
     screen.blit(round_text, (WIDTH - round_text.get_width() - 20, 60))
@@ -1180,5 +1312,6 @@ while running:
     draw_crosshair(screen,enemies,target_font,camera_offset)
     pygame.display.flip() #the flip method updates the display
 
+perk_shop.flush_credits(shop_data)
 pygame.mouse.set_visible(True)
 pygame.quit()
