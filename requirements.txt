@@ -1,1 +1,5 @@
+# Third-party runtime dependency; imported in Python code as "pygame".
 pygame-ce==2.5.8
+
+# These imports are built into Python and do NOT belong in pip requirements:
+# collections, enum, json, math, pathlib, random, sys, tempfile, zipfile

@@ -67,26 +67,59 @@ As time progresses, the spaceship encounters a plethora of random malfunctions, 
   (IX) Arcade sound effects for shooting, collisions, explosions, overheating, system warnings and game over.
 
 
-***How to Run***
+## Requirements
 
-1. Install Python and Pygame.
+- **Python:** 3.12 was used during development. The repository does not require a separately installed Python framework.
+- **Third-party package:** `pygame-ce==2.5.8`, which is imported in the code as `pygame`.
+- **Project files:** keep the Python modules and `assets/` directory together.
 
+The complete list of external Python packages needed to run the game is in [`requirements.txt`](requirements.txt). The code also uses the following **Python standard-library modules**, which are already included with Python and must **not** be installed separately:
+
+| Built-in module | Used for |
+| --- | --- |
+| `collections` (`deque`) | Tracking recent events in boss AI |
+| `enum` (`Enum`, `auto`) | Story phases and states |
+| `json` | High-score and perk-shop data |
+| `math` | Angles and mathematical calculations |
+| `pathlib` | Asset and save-file paths |
+| `random` | Spawning and gameplay randomness |
+| `sys` | Program and system operations |
+| `tempfile` | Safe temporary save files |
+| `zipfile` | Extracting original asset packs with `prepare_resources.py` |
+
+Other imports such as `player`, `enemy`, `story_mode`, and `perk_shop` refer to local files in this repository, not pip packages.
+
+## How to Run
+
+1. Install Python (3.12 is the development version).
 2. Clone or download this repository.
+3. Open a terminal in the `System-Failure` project directory.
+4. Install the required Python dependency:
 
-3. Ensure the required game assets and Python modules are present.
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
 
-4. Run python main.py from the project directory.
+5. Start the game:
 
-**Install Pygame using:**
+   ```bash
+   python main.py
+   ```
 
-pip install pygame
+On macOS or Linux, use `python3` instead of `python` if needed. On Windows, you can also use `py`. All game images and audio files should remain in the `assets/` directory.
 
-**Technologies Used**
+### Optional: HTML5 export
 
-Python — Main programming language
+`pygbag` is only needed when packaging the Pygame project for the web (for example, itch.io). It is **not** needed to run the game locally. Install it separately if you are making a browser build:
 
-Pygame — Game development, movement, collision detection, graphics and audio
+```bash
+python -m pip install pygbag
+```
 
-Object-Oriented Programming — Classes for players, enemies, bullets and other game systems
+## Technologies Used
+
+- **Python** — game logic, object-oriented classes, file handling, and story states.
+- **Pygame Community Edition (pygame-ce)** — graphics, animation, movement, collision detection, inputs, and audio.
+- **Python standard library** — state management, file handling, randomisation, and persistence.
 
 Authored by: Aryan Arora
