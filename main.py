@@ -283,8 +283,8 @@ if test_returning_cores:
     story.rewarded_parts.update(range(1, len(story.objectives) + 1))
     story.recovered_upgrades.update(objective['upgrade'] for objective in story.objectives)
     player.health, ammo = story.resource_limits(difficulty['player_health'], max_ammo)
-    story.phase = StoryPhase.SURVIVAL_COMPLETE
-    story.phase_time = story.survival_retreat_duration
+    story.phase = StoryPhase.CORE_NEUTRALISED
+    story.phase_time = story.core_ambush_time
     enemies.clear()
 
 pygame.mouse.set_visible(False)
@@ -357,6 +357,13 @@ def draw_crosshair(screen,enemies,font, camera_offset): #custom crosshair
             bottom=target.rect.top + camera_offset[1] - 16
         )
 
+        bounds = screen.get_rect().inflate(-16, -16)
+        if story:
+            bounds.top = 86
+            bounds.height = HEIGHT - 78 - bounds.top
+        if label_rect.top < bounds.top:
+            label_rect.top = target.rect.bottom + camera_offset[1] + 8
+        label_rect.clamp_ip(bounds)
         screen.blit(label,label_rect)
 
 
@@ -397,7 +404,7 @@ while running:
                     continue
             elif story:
                 if event.key == pygame.K_r and player.health <= 0 and game_over_sound_played:
-                    was_final_boss = story.phase in (StoryPhase.FINAL_BOSS, StoryPhase.SURVIVAL)
+                    was_final_boss = story.phase == StoryPhase.FINAL_BOSS
                     if story.phase != StoryPhase.COLLECTOR_FIGHT:
                         story.retry_wave()
                     player.health, ammo = story.resource_limits(difficulty['player_health'], max_ammo)
@@ -416,6 +423,7 @@ while running:
                     if story.phase == StoryPhase.COLLECTOR_FIGHT:
                         story.reset_collector_fight(enemies, player, effects, audio)
                     if was_final_boss:
+                        player.recoil_velocity.update(0, 0)
                         story.module_notice = 'FINAL ENCOUNTER RESTARTED'
                         story.module_notice_timer = 2.0
                 if event.key == pygame.K_SPACE and player.health > 0 and story.controls_enabled and 'RIFT_DRIVE' in story.recovered_upgrades and story.rift_drive_cooldown <= 0:
@@ -542,9 +550,7 @@ while running:
 
         if story:
             title = game_over_font.render('HULL LOST', True, (255, 105, 115))
-            retry_text = ('R  Retry survival     Esc  Main menu'
-                          if story.phase == StoryPhase.SURVIVAL
-                          else 'R  Retry final encounter     Esc  Main menu'
+            retry_text = ('R  Retry encounter     Esc  Main menu'
                           if story.phase in (StoryPhase.FINAL_BOSS, StoryPhase.COLLECTOR_FIGHT)
                           else f'R  Retry wave {story.objective_index + 1}     Esc  Main menu')
             retry = restart_font.render(retry_text, True, (175, 224, 236))
@@ -594,8 +600,6 @@ while running:
     if story:
         if story.phase == StoryPhase.OPENING and story.phase_time == 0.0:
             effects.announce_objective('SURVIVE THE ASSAULT', 'Evade the Adaptive Core and its escorts')
-        if story.phase == StoryPhase.SURVIVAL:
-            dt = min(dt, story.survival_duration - story.phase_time)
         story.advance(dt, effects, audio)
 
         if story.phase == StoryPhase.COLLECTOR_FORMATION and not story.collector_formation_started:
@@ -606,26 +610,20 @@ while running:
         if story.phase == StoryPhase.COLLECTOR_FIGHT:
             story.update_collector_systems(dt, enemies, player, ship_sprites, effects, audio)
         
-        if story.phase == StoryPhase.SURVIVAL_COMPLETE and story.phase_time >= story.survival_retreat_duration:
+        if story.phase == StoryPhase.CORE_NEUTRALISED and story.phase_time >= story.core_ambush_time:
             story.start_returning_cores(enemies,bullets,enemy_bullets,ship_sprites,player,effects,audio)
             story.last_player_position.update(player.position)
             story.player_velocity.update(0, 0)
         if story.phase == StoryPhase.RECOVERY_COMPLETE:
-            story.start_final_boss(enemies, bullets, enemy_bullets, audio, survival=True)
-            _, ammo = story.resource_limits(difficulty['player_health'], max_ammo)
-            story.last_player_position.update(player.position)
-            effects.announce_objective(f'SURVIVE {story.survival_duration:.0f} SECONDS',
-                                       'Defeat the Core and all hostiles to finish early')
-        elif story.phase == StoryPhase.FINAL_BOSS and not story.final_boss_started:
             story.start_final_boss(enemies, bullets, enemy_bullets, audio)
             _, ammo = story.resource_limits(difficulty['player_health'], max_ammo)
-        elif story.phase == StoryPhase.SURVIVAL:
-            story.update_survival_spawns(dt, enemies, ship_sprites, player)
-        story.update_final_encounter(dt, enemies, ship_sprites, player, audio)
+            story.last_player_position.update(player.position)
+            effects.announce_objective('CORE ANALYSIS', 'Clear the escorts to break through')
+        story.update_final_encounter(dt, enemies, enemy_bullets, ship_sprites, player, audio)
         story.update_objective(dt, player)
         story.spawn_recovery_enemies(enemies, ship_sprites, player,dt, effects, audio)
 
-        minimum_health = 0 if story.phase in (StoryPhase.OPENING, StoryPhase.RECOVERY, StoryPhase.FINAL_BOSS, StoryPhase.SURVIVAL, StoryPhase.RETURNING_CORES, StoryPhase.COLLECTOR_FIGHT) else 1
+        minimum_health = 0 if story.phase in (StoryPhase.OPENING, StoryPhase.RECOVERY, StoryPhase.FINAL_BOSS, StoryPhase.RETURNING_CORES, StoryPhase.COLLECTOR_FIGHT) else 1
 
     controls_enabled = story is None or story.controls_enabled
 
@@ -787,27 +785,29 @@ while running:
 
         # RANGER SHOOTING
         story_shot = story is not None and enemy is story.boss and story.shot_timer <= 0
+        if story_shot and story.phase == StoryPhase.FINAL_BOSS:
+            story_shot = story.final_boss_phase in (2, 3)
         opening_core_shot = story_shot and story.phase == StoryPhase.OPENING
-        if enemy.enemy_type in ('ranger', 'siege_walker') or story_shot:
+        if enemy.enemy_type in ('ranger', 'barrage') or story_shot:
             distance = enemy.position.distance_to(player.position)
 
-            if story_shot or (enemy.fire_timer <= 0 and distance <= (540 if enemy.enemy_type == 'siege_walker' else 500)):
+            if story_shot or (enemy.fire_timer <= 0 and distance <= (540 if enemy.enemy_type == 'barrage' else 500)):
                 direction = story.aim_boss_shot(player) if story_shot else player.position - enemy.position
                 if opening_core_shot and direction.length_squared() == 0:
                     direction = pygame.Vector2(0, 1)
 
                 if direction.length_squared() > 0:
-                    spread = (-10, 0, 10) if enemy.enemy_type == 'siege_walker' else (0,)
+                    spread = (-10, 0, 10) if enemy.enemy_type == 'barrage' else (0,)
                     for angle in spread:
                         new_bullet = Bullet(enemy.position, direction.rotate(angle))
-                        new_bullet.speed = story.boss_bullet_speed if story_shot else (285 if enemy.enemy_type == 'siege_walker' else 250)
+                        new_bullet.speed = story.boss_bullet_speed if story_shot else (285 if enemy.enemy_type == 'barrage' else 250)
                         new_bullet.is_opening_core_shot = opening_core_shot
                         new_bullet.is_ranger_shot = enemy.enemy_type == 'ranger' and not story_shot
                         enemy_bullets.append(new_bullet)
                     if story_shot or story is None:
                         audio.play('core_shot')
                     if not story_shot:
-                        enemy.fire_timer = 1.7 if enemy.enemy_type == 'siege_walker' else 2.5
+                        enemy.fire_timer = 1.7 if enemy.enemy_type == 'barrage' else 2.5
 
         if (story and story.phase == StoryPhase.RETURNING_CORES and enemy in story.returning_cores
                 and enemy.role != 'rammer' and enemy.fire_timer <= 0):
@@ -851,10 +851,11 @@ while running:
         overheated = False
 
     collector_fight = story and story.phase == StoryPhase.COLLECTOR_FIGHT
-    if ammo == 0 and (collector_fight or len(bullets) == 0):
+    fury_fight = story and story.fury_boss_locked
+    if ammo == 0 and (collector_fight or fury_fight or len(bullets) == 0):
         empty_ammo_timer += dt
 
-        reload_delay = 1.6 if collector_fight else 5
+        reload_delay = 1.6 if collector_fight or fury_fight else 5
         if empty_ammo_timer >= reload_delay:
             ammo = max(3, current_max_ammo // 8) if collector_fight else 3
             empty_ammo_timer = 0
@@ -972,15 +973,22 @@ while running:
                     enemy.shield_flash = 0.22
                     break
 
-                if story and enemy is story.boss and (story.phase != StoryPhase.SURVIVAL or story.shielded):
+                if story and enemy is story.boss:
                     result = story.hit_boss(bullet.position, effects, audio)
                     if result == 'FURY':
-                        story.begin_fury(enemies, bullets, enemy_bullets, ship_sprites, audio, effects)
+                        story.begin_fury(enemies, bullets, enemy_bullets, ship_sprites, player, audio, effects)
+                        if ammo < 12:
+                            previous_ammo = ammo
+                            ammo = min(current_max_ammo, 12)
+                            story.hud.add_gain('AMMO', ammo - previous_ammo)
+                            audio.play('ammo')
+                        empty_ammo_timer = 0
                     elif result is True:
                         previous_ammo = ammo
-                        ammo = min(current_max_ammo, ammo + current_ammo_per_kill)
+                        ammo = min(current_max_ammo, ammo + current_ammo_per_kill + 3)
                         story.hud.add_gain('AMMO', ammo - previous_ammo)
                         enemies.clear()
+                        bullets.clear()
                         enemy_bullets.clear()
                     audio.play("hit")
                     break
@@ -993,15 +1001,19 @@ while running:
                 audio.play("hit")
 
 
-                if story and enemy is story.boss:
-                    defeated = story.damage_core(1)
-                else:
-                    defeated = enemy.take_damage(2 if 'pulse' in owned_perks else 1)
+                if story and enemy.is_story_miniboss:
+                    enemy.take_damage(1)
+                    if enemy.health == 1:
+                        story.drop_miniboss_part(enemy, enemies, effects, audio)
+                        enemy_bullets.clear()
+                    if bullet not in bullets:
+                        break
+                    continue
+                defeated = enemy.take_damage(2 if 'pulse' in owned_perks else 1)
                 if defeated:
                     wave_cleared = False
                     if story:
                         wave_cleared = story.record_kill(enemy, audio)
-                        story.record_final_kill(enemy, audio, effects)
                         if story.recovery_step == RecoveryStep.PICKUP:
                             enemy_bullets.clear()
                     effects.enemy_destroyed(enemy)
@@ -1045,10 +1057,12 @@ while running:
             bullets.remove(bullet)
 
     if story:
-        core_ammo = story.claim_core_ammo()
-        if core_ammo:
+        bonus_ammo = story.claim_core_ammo()
+        if story.collect_miniboss_part(player, effects, audio):
+            bonus_ammo += current_ammo_per_kill
+        if bonus_ammo:
             previous_ammo = ammo
-            ammo = min(current_max_ammo, ammo + core_ammo)
+            ammo = min(current_max_ammo, ammo + bonus_ammo)
             story.hud.add_gain('AMMO', ammo - previous_ammo)
             if ammo > previous_ammo:
                 audio.play('ammo')
@@ -1076,8 +1090,6 @@ while running:
             if enemy.enemy_type == 'bomber':
                 effects.enemy_destroyed(enemy)
                 audio.play("enemy_down")
-                if story:
-                    story.record_final_kill(enemy, audio, effects)
                 enemies.remove(enemy)
 
                 if damage_timer <= 0 and player.health > 0 and (story is None or story.phase_cloak_timer <= 0):
@@ -1114,13 +1126,6 @@ while running:
         if player.health <= 0 or story.phase_time >= story.retreating_attack_duration:
             story.begin_second_defeat(player,bullets,enemy_bullets,effects, audio)
 
-    if story and story.phase == StoryPhase.SURVIVAL and player.health > 0:
-        if not enemies or story.phase_time >= story.survival_duration:
-            story.finish_survival(enemies, bullets, enemy_bullets, effects, audio)
-            previous_ammo = ammo
-            ammo = min(current_max_ammo, ammo + 3)
-            story.hud.add_gain('AMMO', ammo - previous_ammo)
-
     if story and story.phase in (StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
         story.update_docking(player, audio)
 
@@ -1155,8 +1160,11 @@ while running:
         if aegis_timer > 29.6:
             draw_shield(world_surface, player.position, game_time, (aegis_timer - 29.6) * 0.55)
 
+    if story and story.miniboss_drop:
+        story.draw_miniboss_part(world_surface)
+
     for enemy in enemies:
-        use_core_hud = story and enemy is story.boss and story.phase in (StoryPhase.SURVIVAL, StoryPhase.FINAL_BOSS)
+        use_core_hud = story and enemy is story.boss and story.phase == StoryPhase.FINAL_BOSS
         returning_core = story and story.phase == StoryPhase.RETURNING_CORES and enemy in story.returning_cores
         if story and enemy in story.collector_entry_times:
             draw_minion_arrival(world_surface, enemy, story.phase_time - story.collector_entry_times[enemy])
@@ -1191,6 +1199,8 @@ while running:
         story_display_debuff = next(iter(story.active_debuffs), 'NONE')
         heat_percent = int(100 * weapon_heat / max_weapon_heat)
         story.draw_hud(screen, player, ammo, current_health_limit, current_max_ammo, story_display_debuff, error_explanations.get(story_display_debuff,''), heat_percent, overheated)
+        if story.controls_enabled:
+            draw_crosshair(screen, enemies, target_font, camera_offset)
         effects.draw_overlay(screen, WIDTH, HEIGHT)
         if story.phase == StoryPhase.DOCKING:
             fade = max(0.0, min(1.0, (story.phase_time - story.dock_align_duration) / story.dock_fade_duration))
@@ -1198,8 +1208,6 @@ while running:
                 screen.fill((255 - round(255 * fade),) * 3, special_flags=pygame.BLEND_RGB_MULT)
         elif story.phase == StoryPhase.VICTORY:
             screen.fill((0, 0, 0))
-        else:
-            draw_crosshair(screen,enemies,target_font,camera_offset)
         pygame.display.flip()
         continue
 
@@ -1308,8 +1316,8 @@ while running:
         )
         screen.blit(record_text, (WIDTH - record_text.get_width() - 20, HEIGHT - 40))
 
-    effects.draw_overlay(screen, WIDTH, HEIGHT)
     draw_crosshair(screen,enemies,target_font,camera_offset)
+    effects.draw_overlay(screen, WIDTH, HEIGHT)
     pygame.display.flip() #the flip method updates the display
 
 perk_shop.flush_credits(shop_data)

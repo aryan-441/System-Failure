@@ -37,17 +37,17 @@ class Enemy:
             self.speed = 155
             self.health = 1
             self.rect.size = (30, 30)
-        elif self.enemy_type == 'rift_stalker':
+        elif self.enemy_type == 'blink':
             self.speed = 170
             self.health = 5
             self.rect.size = (44, 44)
             self.special_timer = 1.8
-        elif self.enemy_type == 'siege_walker':
+        elif self.enemy_type == 'barrage':
             self.speed = 58
             self.health = 8
             self.rect.size = (58, 58)
             self.fire_timer = 1.0
-        elif self.enemy_type == 'phase_wraith':
+        elif self.enemy_type == 'flicker':
             self.speed = 150
             self.health = 5
             self.rect.size = (44, 44)
@@ -58,7 +58,7 @@ class Enemy:
 
     def update(self, dt, player_position, strategy=None, boss_phase=1):
         self.hit_flash_timer = max(0.0, self.hit_flash_timer - dt)
-        if self.enemy_type == 'rift_stalker':
+        if self.enemy_type == 'blink':
             self.special_timer -= dt
             if self.special_timer <= 0:
                 self.position.update(player_position)
@@ -66,7 +66,7 @@ class Enemy:
                 self.position.x = max(35, min(WIDTH - 35, self.position.x))
                 self.position.y = max(35, min(HEIGHT - 35, self.position.y))
                 self.special_timer = 2.1
-        elif self.enemy_type == 'phase_wraith':
+        elif self.enemy_type == 'flicker':
             self.special_timer += dt
             self.is_phasing = self.special_timer % 2.4 < 0.65
         direction = player_position - self.position
@@ -94,7 +94,7 @@ class Enemy:
 
                 if movement.length_squared() > 0:
                     self.position += movement.normalize() * self.speed * speed_multiplier * dt
-            elif self.enemy_type in ('ranger', 'siege_walker'):
+            elif self.enemy_type in ('ranger', 'barrage'):
                 if distance > 350:
                     self.position += direction * self.speed * dt
 
@@ -108,7 +108,7 @@ class Enemy:
             self.fire_timer -= dt
             self.position.x = max(20,min(WIDTH-20,self.position.x))
             self.position.y=max(20,min(HEIGHT-20,self.position.y))
-        elif self.enemy_type == 'siege_walker':
+        elif self.enemy_type == 'barrage':
             self.fire_timer -= dt
             self.position.x = max(30,min(WIDTH-30,self.position.x))
             self.position.y=max(30,min(HEIGHT-30,self.position.y))

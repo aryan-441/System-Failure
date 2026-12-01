@@ -63,15 +63,15 @@ class ShipSprites:
         elif enemy.enemy_type == 'bomber':
             enemy.ship_image = self.bomber_image
 
-        elif enemy.enemy_type == 'rift_stalker':
+        elif enemy.enemy_type == 'blink':
             enemy.ship_image = self.interceptor_image
             enemy.miniboss_color = (170, 105, 255)
 
-        elif enemy.enemy_type == 'siege_walker':
+        elif enemy.enemy_type == 'barrage':
             enemy.ship_image = self.tank_image or self.ranger_image
             enemy.miniboss_color = (255, 155, 75)
 
-        elif enemy.enemy_type == 'phase_wraith':
+        elif enemy.enemy_type == 'flicker':
             enemy.ship_image = self.bomber_image or self.normal_image
             enemy.miniboss_color = (85, 235, 235)
 
@@ -122,6 +122,21 @@ class ShipSprites:
         if getattr(enemy, 'is_story_miniboss', False):
             pygame.draw.circle(screen, enemy.miniboss_color, sprite_rect.center,
                                max(sprite_rect.width, sprite_rect.height) // 2 + 5, 2)
+            if enemy.miniboss_kind == 'blink':
+                cx, cy = sprite_rect.center
+                pygame.draw.polygon(screen, enemy.miniboss_color,
+                                    [(cx, sprite_rect.top - 10), (cx - 8, sprite_rect.top + 5),
+                                     (cx, sprite_rect.top), (cx + 8, sprite_rect.top + 5)], 2)
+                pygame.draw.line(screen, enemy.miniboss_color,
+                                 (sprite_rect.left + 5, cy - 8), (sprite_rect.right - 5, cy + 8), 2)
+            elif enemy.miniboss_kind == 'barrage':
+                armor = sprite_rect.inflate(12, 8)
+                pygame.draw.rect(screen, enemy.miniboss_color, armor, 3)
+                pygame.draw.line(screen, enemy.miniboss_color,
+                                 (armor.left + 5, armor.centery), (armor.right - 5, armor.centery), 3)
+            elif enemy.miniboss_kind == 'flicker':
+                pygame.draw.ellipse(screen, enemy.miniboss_color, sprite_rect.inflate(18, 8), 2)
+                pygame.draw.ellipse(screen, (190, 255, 255), sprite_rect.inflate(28, 18), 1)
 
         if not show_health:
             return

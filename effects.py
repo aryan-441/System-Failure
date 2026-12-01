@@ -1,3 +1,4 @@
+import math
 import random
 import pygame
 
@@ -206,7 +207,18 @@ class ArcadeEffects:
             opacity = int(
                 255 * min(1.0, age / 0.18, self.banner_timer / 0.45)
             )
-            panel = pygame.Surface((min(width, 540), 72), pygame.SRCALPHA)
+            message_text = self.banner_text
+            if self.banner_heading == "SYSTEM ERROR" and message_text == "REVERSED":
+                message_text = f"CONTROLS REVERSE IN {math.ceil(self.banner_timer)}"
+                opacity = 255
+            elif self.banner_heading.startswith("SURVIVE WAVE") and message_text.endswith("INVERTED CONTROLS"):
+                objective, _ = message_text.rsplit("  |  ", 1)
+                message_text = f"{objective}  |  Controls reverse in {math.ceil(self.banner_timer)}"
+                opacity = 255
+            heading = self.banner_font.render(self.banner_heading, True, (255, 120, 130))
+            message = self.small_font.render(message_text, True, (255, 255, 255))
+            panel_width = min(width - 24, max(540, heading.get_width() + 40, message.get_width() + 40))
+            panel = pygame.Surface((panel_width, 72), pygame.SRCALPHA)
             centre = panel.get_width() // 2
             pygame.draw.rect(
                 panel, (45, 8, 25, int(160 * opacity / 255)),
@@ -216,14 +228,11 @@ class ArcadeEffects:
                 panel, (255, 85, 105, opacity),
                 panel.get_rect(), 3, border_radius=12
             )
-            heading = self.banner_font.render(
-                self.banner_heading, True, (255, 120, 130)
-            )
-            message = self.small_font.render(
-                self.banner_text, True, (255, 255, 255)
-            )
-            heading.set_alpha(opacity)
-            message.set_alpha(opacity)
-            panel.blit(heading, heading.get_rect(center=(centre, 23)))
-            panel.blit(message, message.get_rect(center=(centre, 52)))
+            for line, y in ((heading, 23), (message, 52)):
+                if line.get_width() > panel_width - 40:
+                    text_width = panel_width - 40
+                    text_height = max(1, round(line.get_height() * text_width / line.get_width()))
+                    line = pygame.transform.smoothscale(line, (text_width, text_height))
+                line.set_alpha(opacity)
+                panel.blit(line, line.get_rect(center=(centre, y)))
             surface.blit(panel, (width // 2 - centre, int(height * 0.15)))

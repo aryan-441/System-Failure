@@ -20,8 +20,7 @@ class StoryPhase(Enum):
     RECOVERY_COMPLETE = auto()
     FINAL_BOSS = auto()
     VICTORY = auto()
-    SURVIVAL = auto()
-    SURVIVAL_COMPLETE = auto()
+    CORE_NEUTRALISED = auto()
     RETURNING_CORES = auto()
     SECOND_DEFEAT = auto()
     COLLECTOR_FORMATION = auto()
@@ -46,14 +45,24 @@ class StoryMode:
     opening_rapid_fire_start = 8.0
     final_shot_interval = 1.8
     final_charged_shot_interval = 0.95
-    survival_duration = 35.0
+    core_fire_intervals = {2: 4.8, 3: 2.4}
+    core_windup = 0.7
+    core_reactivation_time = 2.0
+    core_ambush_time = 2.55
+    analysis_spawn_interval = 2.05
+    pressure_spawn_interval = 2.35
+    analysis_enemies = {'easy': ('normal', 'interceptor', 'normal'),
+                        'medium': ('normal', 'interceptor', 'bomber', 'normal'),
+                        'hard': ('normal', 'interceptor', 'bomber', 'normal', 'interceptor')}
+    pressure_enemies = {'easy': ('normal', 'interceptor', 'bomber'),
+                        'medium': ('interceptor', 'tank', 'normal', 'interceptor'),
+                        'hard': ('interceptor', 'tank', 'bomber', 'interceptor')}
+    miniboss_order = ('blink', 'barrage', 'flicker')
     adaptive_core_ammo_limit = 44
     survival_retreat_duration = 2.65
     retreating_attack_duration = 15.0
     returning_charge_duration = 1.5
     returning_damage_cooldown = 2.2
-    survival_shield_cycle = 9.0
-    survival_shield_duration = 5.0
     defeat_duration = 2.15
     scatter_duration = 0.95
     explosion_frame_time = 0.048
@@ -76,6 +85,7 @@ class StoryMode:
     dock_fade_duration = 0.8
 
     def __init__(self, player, ship_sprites, difficulty='hard'):
+        self.difficulty = difficulty
         self.difficulty_settings = STORY_DIFFICULTIES[difficulty]
         self.opening_rapid_shot_interval = self.difficulty_settings['opening_rapid_shot_interval']
         self.phase = StoryPhase.OPENING
@@ -194,8 +204,9 @@ class StoryMode:
         self.final_enemy_queue = []
         self.final_minions = []
         self.final_spawn_timer = 0.0
-        self.survival_spawn_index = 0
-        self.survival_cleared_early = False
+        self.core_spawn_index = 0
+        self.miniboss_spawn_index = 0
+        self.miniboss_drop = None
         self.minibosses_defeated = set()
         self.module_notice = ''
         self.module_notice_timer = 0.0
@@ -220,7 +231,7 @@ class StoryMode:
         self.collector_fragment_starts = []
     @property #decorator- allows controls_enabled to behave like an attribute instead of a method
     def controls_enabled(self):
-        return self.phase not in (StoryPhase.SCRIPTED_DEFEAT, StoryPhase.VICTORY, StoryPhase.SURVIVAL_COMPLETE, StoryPhase.SECOND_DEFEAT, StoryPhase.COLLECTOR_FORMATION, StoryPhase.DOCKING)
+        return self.phase not in (StoryPhase.SCRIPTED_DEFEAT, StoryPhase.VICTORY, StoryPhase.CORE_NEUTRALISED, StoryPhase.SECOND_DEFEAT, StoryPhase.COLLECTOR_FORMATION, StoryPhase.DOCKING)
     
 
     def advance(self, dt, effects, audio):
@@ -243,8 +254,7 @@ class StoryMode:
         if self.phase == StoryPhase.SECOND_DEFEAT and self.phase_time >= self.defeat_duration:
             self.phase = StoryPhase.COLLECTOR_FORMATION
             self.phase_time = 0.0
-        if (self.phase in (StoryPhase.SURVIVAL_COMPLETE, StoryPhase.RETURN_TO_BASE)
-                and self.phase_time >= self.survival_retreat_duration):
+        if self.phase == StoryPhase.RETURN_TO_BASE and self.phase_time >= self.survival_retreat_duration:
             self.departing_ships.clear()
 
     def opening_enemies(self, sprites):
@@ -284,7 +294,7 @@ class StoryMode:
         return self.returning_cores
 
     def start_returning_cores(self, enemies, bullets, enemy_bullets, ship_sprites, player, effects, audio):
-        if self.phase != StoryPhase.SURVIVAL_COMPLETE:
+        if self.phase != StoryPhase.CORE_NEUTRALISED:
             return
 
         self.phase  = StoryPhase.RETURNING_CORES
@@ -299,10 +309,11 @@ class StoryMode:
 
         cores = self.create_returning_cores(ship_sprites, player)
         enemies.extend(cores)
-        self.module_notice = 'THREE ADAPTIVE CORES INCOMING'
+        self.module_notice = 'CORE REACTIVATED  +  TWO REINFORCEMENTS'
+        cores[0].shield_flash = 0.6
         self.module_notice_timer = 4.0
 
-        effects.announce_objective("CRITICAL THREAT", 'Three Adaptive Cores approaching')
+        effects.announce_objective("CRITICAL THREAT", 'Original Core online. Two reinforcements detected.')
         audio.play('boss_spawn')
 
     def track_returning_player(self, dt, player):
@@ -586,14 +597,20 @@ class StoryMode:
             return
 
         slot = int(elapsed // cycle)
+        slot_elapsed = elapsed % cycle
         fault = faults[slot % len(faults)]
         if slot != self.collector_fault_slot:
             self.collector_fault_slot = slot
             self.active_debuffs.clear()
             effects.malfunction_changed(fault)
             audio.play('wave_fault')
-        elif effects.banner_timer <= 0:
+        warning_remaining = warning_duration - slot_elapsed
+        if warning_remaining > 0:
+            effects.banner_timer = warning_remaining
+        else:
             self.active_debuffs.add(fault)
+            if effects.banner_heading == 'SYSTEM ERROR':
+                effects.banner_timer = 0.0
 
     def move_and_fire_collector(self, dt, player, enemy_bullets, audio):
         index = self.collector_phase - 1
@@ -728,8 +745,6 @@ class StoryMode:
     def update_boss(self, dt, player, firing, audio):
         if self.phase == StoryPhase.VICTORY:
             return
-        if self.phase == StoryPhase.SURVIVAL:
-            self.shielded = self.phase_time % self.survival_shield_cycle < self.survival_shield_duration
         if dt > 0:
             self.player_velocity = (player.position - self.last_player_position) / dt
         self.last_player_position.update(player.position)
@@ -740,13 +755,17 @@ class StoryMode:
             speed_factor = 1.1 if self.phase_time >= self.opening_pursuit_start else 0.85
             self.boss.speed = player.speed * speed_factor
             self.boss.update(dt, player.position)
-        elif self.phase == StoryPhase.SURVIVAL or player.position.distance_to(self.boss.position) > 260:
-            movement_phase = self.final_boss_phase if self.phase == StoryPhase.FINAL_BOSS else self.boss_ai.phase
-            self.boss.update(dt, player.position, self.boss_ai.strategy, movement_phase)
+        elif not self.fury_boss_locked and (
+                self.final_boss_phase == 3 or player.position.distance_to(self.boss.position) > 260):
+            self.boss.update(dt, player.position, self.boss_ai.strategy, self.final_boss_phase)
         arena = pygame.Rect(0, 0, WIDTH, HEIGHT)
         if not arena.contains(self.boss.rect):
             self.boss.rect.clamp_ip(arena)
             self.boss.position.update(self.boss.rect.center)
+        if self.phase == StoryPhase.FINAL_BOSS:
+            if self.final_boss_phase in self.core_fire_intervals:
+                self.shot_timer -= dt
+            return
         charge_end = self.charge_start + self.charge_duration
         if self.charge_start <= self.phase_time < charge_end:
             self.shot_timer = charge_end - self.phase_time
@@ -757,6 +776,10 @@ class StoryMode:
 
     def aim_boss_shot(self, player):
         offset = player.position - self.boss.position
+        if self.phase == StoryPhase.FINAL_BOSS:
+            self.shot_timer = self.core_fire_intervals[self.final_boss_phase]
+            lead = min(0.45, offset.length() / self.boss_bullet_speed) * 0.55
+            return offset + self.player_velocity * lead
         if self.phase_time < self.charge_start:
             self.shot_timer = self.opening_shot_interval if self.phase == StoryPhase.OPENING else self.final_shot_interval
             return offset
@@ -786,7 +809,7 @@ class StoryMode:
     def damage_core(self, amount):
         previous_health = self.boss.health
         defeated = self.boss.take_damage(amount)
-        if self.phase != StoryPhase.SURVIVAL:
+        if self.phase == StoryPhase.OPENING:
             self.core_damage += previous_health - max(0, self.boss.health)
         return defeated
 
@@ -806,8 +829,13 @@ class StoryMode:
             effects.hit_enemy(self.boss)
             if self.phase == StoryPhase.FINAL_BOSS and self.boss.health <= 0:
                 self.boss.health = 0
-                self.phase = StoryPhase.VICTORY
+                self.phase = StoryPhase.CORE_NEUTRALISED
                 self.phase_time = 0.0
+                self.final_minions.clear()
+                self.final_enemy_queue.clear()
+                self.module_notice_timer = 0.0
+                effects.enemy_destroyed(self.boss)
+                effects.announce_objective('ADAPTIVE CORE NEUTRALISED', 'Hostile signal lost')
                 audio.play('wave_clear')
                 return True
             if self.phase == StoryPhase.OPENING and self.boss.health <= 2:
@@ -820,20 +848,21 @@ class StoryMode:
                 return 'FURY'
         return False
 
-    def start_final_boss(self, enemies, bullets, enemy_bullets, audio, survival=False):
+    def start_final_boss(self, enemies, bullets, enemy_bullets, audio):
         if self.final_boss_started:
             return
         self.final_boss_started = True
-        self.phase = StoryPhase.SURVIVAL if survival else StoryPhase.FINAL_BOSS
+        self.phase = StoryPhase.FINAL_BOSS
         self.phase_time = 0.0
         self.final_boss_phase = 1
         self.boss.position.update(WIDTH - 100, HEIGHT // 2)
         self.boss.rect.size = (84, 84)
         self.boss.rect.center = self.boss.position
         self.boss.speed = 78
-        self.boss.health = self.boss.max_health = self.difficulty_settings['survival_boss_health'] if survival else 32
+        self.boss.health = self.boss.max_health = self.difficulty_settings['survival_boss_health']
         self.core_damage = 0
-        self.shielded = survival
+        self.shielded = True
+        self.shield_flash = 0.0
         self.repair_timer = 0.0
         self.boss.is_boss = True
         self.boss.is_adaptive_boss = True
@@ -841,15 +870,15 @@ class StoryMode:
         enemies.append(self.boss)
         bullets.clear()
         enemy_bullets.clear()
-        self.final_enemy_queue = ['normal', 'bomber', 'normal', 'bomber', 'normal']
+        self.final_enemy_queue = list(self.analysis_enemies[self.difficulty])
         self.final_minions.clear()
         self.final_spawn_timer = 0.4
-        self.survival_spawn_index = 0
+        self.core_spawn_index = 0
         self.shot_timer = self.final_shot_interval
         self.boss_ai.reset()
         audio.play('boss_spawn')
 
-    def begin_fury(self, enemies, bullets, enemy_bullets, ship_sprites, audio, effects):
+    def begin_fury(self, enemies, bullets, enemy_bullets, ship_sprites, player, audio, effects):
         if self.fury_started:
             return
         self.fury_started = True
@@ -860,25 +889,91 @@ class StoryMode:
         enemies[:] = [enemy for enemy in enemies if enemy is self.boss]
         bullets.clear()
         enemy_bullets.clear()
-        for kind, position in (
-            ('rift_stalker', (75, 75)),
-            ('siege_walker', (WIDTH - 75, 75)),
-            ('phase_wraith', (WIDTH // 2, HEIGHT - 75)),
-        ):
-            mini = Enemy(*position, kind)
-            ship_sprites.prepare_enemy(mini, allow_boss=False)
-            mini.is_story_miniboss = True
-            mini.miniboss_kind = kind
-            self.final_minions.append(mini)
-            enemies.append(mini)
-        self.module_notice = 'FURY MODE: THREE MINIBOSSES'
+        self.shielded = True
+        self.minibosses_defeated.clear()
+        self.miniboss_spawn_index = 0
+        self.miniboss_drop = None
+        self.final_spawn_timer = 0.0
+        self._spawn_fury_miniboss(enemies, ship_sprites, player)
+        self.module_notice = 'FURY MODE: RECOVER THE MODULES'
         self.module_notice_timer = 4.0
         self.shield_flash = 0.8
         effects.shake = max(effects.shake, 9)
         effects.sparks(self.boss.position, 30, (180, 105, 255))
         audio.play('boss_phase')
 
-    def update_final_encounter(self, dt, enemies, ship_sprites, player, audio):
+    def _spawn_fury_miniboss(self, enemies, ship_sprites, player):
+        if self.miniboss_spawn_index >= len(self.miniboss_order):
+            return
+        kind = self.miniboss_order[self.miniboss_spawn_index]
+        mini = self._spawn_final_enemy(kind, player, ship_sprites)
+        mini.is_story_miniboss = True
+        mini.miniboss_kind = kind
+        self.final_minions[:] = [mini]
+        enemies.append(mini)
+        self.miniboss_spawn_index += 1
+
+    def drop_miniboss_part(self, enemy, enemies, effects, audio):
+        if not getattr(enemy, 'is_story_miniboss', False) or self.miniboss_drop is not None:
+            return False
+        if enemy in enemies:
+            enemies.remove(enemy)
+        if enemy in self.final_minions:
+            self.final_minions.remove(enemy)
+        self.miniboss_drop = {
+            'kind': enemy.miniboss_kind,
+            'position': enemy.position.copy(),
+            'color': enemy.miniboss_color,
+        }
+        self.module_notice = f'{enemy.miniboss_kind.replace("_", " ").upper()} PART DROPPED'
+        self.module_notice_timer = 3.0
+        effects.sparks(enemy.position, 24, self.miniboss_drop['color'])
+        audio.play('part_pickup')
+        return True
+
+    def collect_miniboss_part(self, player, effects, audio):
+        if self.miniboss_drop is None:
+            return False
+        if player.position.distance_to(self.miniboss_drop['position']) > 34:
+            return False
+        kind = self.miniboss_drop['kind']
+        rewards = {
+            'blink': ('RIFT_DRIVE', 'RIFT DRIVE RECOVERED'),
+            'barrage': ('SIEGE_CANNON', 'SIEGE CANNON RECOVERED'),
+            'flicker': ('PHASE_CLOAK', 'PHASE CLOAK RECOVERED'),
+        }
+        upgrade, notice = rewards[kind]
+        self.recovered_upgrades.add(upgrade)
+        self.minibosses_defeated.add(kind)
+        self.miniboss_drop = None
+        effects.sparks(player.position, 22, (110, 244, 235))
+        audio.play('part_attached')
+        if len(self.minibosses_defeated) == len(self.miniboss_order):
+            self.final_boss_phase = 3
+            self.fury_boss_locked = self.shielded = False
+            self.shot_timer = self.core_fire_intervals[3]
+            self.final_spawn_timer = 4.2
+            self.module_notice = 'PHASE CLOAK ONLINE  /  FINISH THE CORE'
+            audio.play('boss_phase')
+        else:
+            self.module_notice = notice
+            self.final_spawn_timer = 1.0
+        self.module_notice_timer = 2.5
+        return True
+
+    def draw_miniboss_part(self, surface):
+        if self.miniboss_drop is None:
+            return
+        position = self.miniboss_drop['position']
+        color = self.miniboss_drop['color']
+        pulse = int(3 * (0.5 + 0.5 * math.sin(self.phase_time * 7)))
+        pygame.draw.circle(surface, color, position, 20 + pulse, 2)
+        pygame.draw.polygon(surface, color,
+                            [(position.x, position.y - 13), (position.x + 12, position.y),
+                             (position.x, position.y + 13), (position.x - 12, position.y)], 0)
+        pygame.draw.circle(surface, (12, 24, 39), position, 5)
+
+    def update_final_encounter(self, dt, enemies, enemy_bullets, ship_sprites, player, audio):
         if self.phase != StoryPhase.FINAL_BOSS:
             return
         self.final_spawn_timer -= dt
@@ -890,16 +985,20 @@ class StoryMode:
                 enemy = self._spawn_final_enemy(kind, player, ship_sprites)
                 enemies.append(enemy)
                 self.final_minions.append(enemy)
-                self.final_spawn_timer = 1.25 if self.final_boss_phase == 1 else 1.45
+                self.final_spawn_timer = (self.analysis_spawn_interval if self.final_boss_phase == 1
+                                          else self.pressure_spawn_interval)
             if not self.final_enemy_queue and not self.final_minions:
+                enemy_bullets.clear()
                 self.final_boss_phase += 1
                 self.final_spawn_timer = 1.0
                 if self.final_boss_phase == 2:
-                    self.final_enemy_queue = ['tank', 'interceptor', 'tank', 'interceptor']
-                    self.module_notice = 'PHASE 2: HEAVY ASSAULT'
+                    self.shot_timer = 1.6
+                    self.final_enemy_queue = list(self.pressure_enemies[self.difficulty])
+                    self.module_notice = 'PHASE 2: TACTICAL PRESSURE'
                     self.module_notice_timer = 2.5
                 else:
-                    self.boss.health = self.boss.max_health = 32
+                    self.shielded = False
+                    self.shot_timer = 1.1
                     self.final_enemy_queue = []
                     self.module_notice = 'PHASE 3: CORE EXPOSED'
                     self.module_notice_timer = 3.0
@@ -911,90 +1010,29 @@ class StoryMode:
                 enemies.append(enemy)
                 self.final_minions.append(enemy)
                 self.final_spawn_timer = 4.2
-        elif self.final_boss_phase == 4 and not self.final_minions and len(self.minibosses_defeated) == 3:
-            self.fury_boss_locked = False
-            self.final_boss_phase = 3
-            self.module_notice = 'MINIBOSSES DEFEATED — CORE EXPOSED'
-            self.module_notice_timer = 3.0
-            audio.play('boss_phase')
-
-    def update_survival_spawns(self, dt, enemies, ship_sprites, player):
-        if self.boss not in enemies or self.phase_time >= self.survival_duration:
-            return
-        if self.phase_time < 10.0:
-            interval, limit = 1.8, 4
-            kinds = ('normal', 'interceptor', 'normal', 'ranger')
-        elif self.phase_time < self.survival_duration - 10.0:
-            interval, limit = 1.2, 6
-            kinds = ('tank', 'ranger', 'bomber', 'interceptor', 'normal', 'bomber')
-        else:
-            interval, limit = 0.75, 8
-            kinds = ('tank', 'bomber', 'ranger', 'interceptor', 'bomber', 'ranger', 'normal')
-
-        interval *= self.difficulty_settings['survival_spawn_interval_multiplier']
-        limit -= self.difficulty_settings['survival_active_limit_reduction']
-        self.final_spawn_timer = min(self.final_spawn_timer, interval) - dt
-        regular_count = len(enemies) - 1
-        if self.final_spawn_timer <= 0 and regular_count < limit:
-            kind = kinds[self.survival_spawn_index % len(kinds)]
-            enemies.append(self._spawn_final_enemy(kind, player, ship_sprites))
-            self.survival_spawn_index += 1
-            self.final_spawn_timer += interval
-        self.final_spawn_timer = max(0.0, self.final_spawn_timer)
-
-    def finish_survival(self, enemies, bullets, enemy_bullets, effects, audio):
-        self.survival_cleared_early = self.phase_time < self.survival_duration
-        self.phase = StoryPhase.SURVIVAL_COMPLETE
-        self.phase_time = 0.0
-        self.queue_departures(enemies)
-        enemies.clear()
-        bullets.clear()
-        enemy_bullets.clear()
-        if self.survival_cleared_early:
-            message = 'Core and hostiles cleared'
-        elif self.departing_ships:
-            message = 'Hostiles are withdrawing'
-        else:
-            message = f'{self.survival_duration:.0f} seconds survived'
-        effects.announce_objective('SURVIVAL COMPLETE', message)
-        audio.play('wave_clear')
+        elif self.final_boss_phase == 4 and not self.final_minions and self.miniboss_drop is None:
+            if self.final_spawn_timer <= 0:
+                self._spawn_fury_miniboss(enemies, ship_sprites, player)
 
     def _spawn_final_enemy(self, kind, player, ship_sprites):
-        positions = [(70, 70), (WIDTH - 70, 70), (70, HEIGHT - 70), (WIDTH - 70, HEIGHT - 70)]
         if self.phase == StoryPhase.COLLECTOR_FIGHT:
             gates = ((40, 140), (WIDTH - 40, 140), (40, HEIGHT - 110), (WIDTH - 40, HEIGHT - 110))
             start = self.collector_spawn_index % len(gates)
             candidates = gates[start:] + gates[:start]
             x, y = next(point for point in candidates if player.position.distance_to(point) >= 310
                         and all(enemy.entry_origin.distance_to(point) > 80 for enemy in self.collector_entry_times))
-        elif self.phase == StoryPhase.SURVIVAL:
-            index = self.survival_spawn_index % len(positions)
+        else:
+            positions = [(WIDTH // 2, 45), (WIDTH - 70, HEIGHT - 70),
+                         (45, HEIGHT // 2), (WIDTH - 70, 70),
+                         (WIDTH // 2, HEIGHT - 45), (70, 70),
+                         (WIDTH - 45, HEIGHT // 2), (70, HEIGHT - 70)]
+            index = self.core_spawn_index % len(positions)
             positions = positions[index:] + positions[:index]
             x, y = next((point for point in positions if player.position.distance_to(point) >= 140), positions[0])
-        else:
-            x, y = max(positions, key=lambda point: player.position.distance_to(point))
+            self.core_spawn_index += positions.index((x, y)) + 1
         enemy = Enemy(x, y, kind)
         ship_sprites.prepare_enemy(enemy, allow_boss=False)
         return enemy
-
-    def record_final_kill(self, enemy, audio, effects):
-        if enemy not in self.final_minions:
-            return
-        self.final_minions.remove(enemy)
-        if not getattr(enemy, 'is_story_miniboss', False):
-            return
-        rewards = {
-            'rift_stalker': ('RIFT_DRIVE', 'RIFT DRIVE ONLINE'),
-            'siege_walker': ('SIEGE_CANNON', 'SIEGE CANNON ONLINE'),
-            'phase_wraith': ('PHASE_CLOAK', 'PHASE CLOAK ONLINE'),
-        }
-        upgrade, notice = rewards[enemy.miniboss_kind]
-        self.recovered_upgrades.add(upgrade)
-        self.minibosses_defeated.add(enemy.miniboss_kind)
-        self.module_notice = notice
-        self.module_notice_timer = 3.0
-        audio.play('part_attached')
-        effects.sparks(enemy.position, 20, (110, 244, 235))
 
     def finish_opening(self, player, enemies, bullets, enemy_bullets, effects, audio):
         if self.phase != StoryPhase.OPENING:
@@ -1070,6 +1108,8 @@ class StoryMode:
 
     def draw_boss_defences(self, surface):
         progress = (self.phase_time - self.charge_start) / self.charge_duration
+        if self.phase == StoryPhase.FINAL_BOSS:
+            progress = 1 - self.shot_timer / self.core_windup if self.final_boss_phase in (2, 3) else -1
         if 0 <= progress < 1:
             draw_gun_charge(surface, self.boss.position, self.last_player_position, progress)
         if self.repair_timer > 0:
@@ -1133,8 +1173,12 @@ class StoryMode:
                     pygame.draw.line(surface, (255, 138, 78), core.position, self.ship.centre, width)
                     pygame.draw.line(surface, (255, 245, 191), core.position, self.ship.centre, max(1, width // 3))
             self.draw_explosion(surface, self.ship.centre, self.phase_time)
-        elif self.phase == StoryPhase.SURVIVAL_COMPLETE and self.departing_ships:
-            self.hud.draw_departure(surface, self.departing_ships, self.phase_time)
+        elif self.phase == StoryPhase.CORE_NEUTRALISED:
+            self.draw_explosion(surface, self.boss.position, self.phase_time)
+            if self.phase_time >= self.core_reactivation_time:
+                image = pygame.transform.smoothscale(self.boss.ship_image, self.boss.rect.size)
+                surface.blit(image, self.boss.rect)
+                draw_shield(surface, self.boss.rect.center, self.phase_time, 0.6)
 
     def draw_explosion(self, surface, position, age):
         frame = int(age / self.explosion_frame_time)
@@ -1168,7 +1212,7 @@ class StoryMode:
         if self.phase in (StoryPhase.COLLECTOR_FIGHT, StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
             health_limit = min(health_limit, self.difficulty_settings['collector_cockpit_health'])
             ammo_limit = max(ammo_limit, math.ceil(self.collector.max_health * self.difficulty_settings['collector_ammo_per_hp']))
-        elif self.phase in (StoryPhase.SURVIVAL, StoryPhase.FINAL_BOSS, StoryPhase.SURVIVAL_COMPLETE,
+        elif self.phase in (StoryPhase.FINAL_BOSS, StoryPhase.CORE_NEUTRALISED,
                             StoryPhase.RETURNING_CORES, StoryPhase.SECOND_DEFEAT, StoryPhase.COLLECTOR_FORMATION):
             ammo_limit = max(ammo_limit, self.adaptive_core_ammo_limit)
         if 'EXPANDED_MAGAZINE' in self.recovered_upgrades:
@@ -1182,7 +1226,7 @@ class StoryMode:
             return 99
         if self.phase == StoryPhase.COLLECTOR_FIGHT:
             return 88 + int(10 * (1 - self.collector.health / self.collector.max_health))
-        if self.phase in (StoryPhase.SURVIVAL_COMPLETE, StoryPhase.RETURNING_CORES, StoryPhase.SECOND_DEFEAT, StoryPhase.COLLECTOR_FORMATION):
+        if self.phase in (StoryPhase.CORE_NEUTRALISED, StoryPhase.RETURNING_CORES, StoryPhase.SECOND_DEFEAT, StoryPhase.COLLECTOR_FORMATION):
             return 88
         if self.phase == StoryPhase.OPENING:
             return 0
@@ -1190,8 +1234,13 @@ class StoryMode:
         if self.phase == StoryPhase.RECOVERY and self.objective_index + 1 not in self.rewarded_parts:
             target = self.objectives[self.objective_index]['target']
             completed += self.objective_progress / (target + 1)
-        elif self.phase == StoryPhase.SURVIVAL:
-            completed += self.phase_time / self.survival_duration
+        elif self.phase == StoryPhase.FINAL_BOSS:
+            if self.final_boss_phase in (1, 2):
+                waves = (self.analysis_enemies, self.pressure_enemies)
+                budget = len(waves[self.final_boss_phase - 1][self.difficulty])
+                remaining = len(self.final_enemy_queue) + len(self.final_minions)
+                return 77 + (self.final_boss_phase - 1) * 2 + int(2 * (1 - remaining / budget))
+            return 81 + int(4 * (1 - self.boss.health / self.boss.max_health)) + len(self.minibosses_defeated)
         return min(99, int(100 * completed / (len(self.objectives) + 3)))
 
     def draw_hud(self, screen, player, ammo, health_limit, ammo_limit, debuff, description, heat_percent, overheated):
@@ -1266,30 +1315,15 @@ class StoryMode:
     def retry_wave(self):
         self.hull_loss_time = 0.0
         self.wreckage.clear()
-        if self.phase == StoryPhase.SURVIVAL:
+        if self.phase == StoryPhase.FINAL_BOSS:
             self.phase = StoryPhase.RECOVERY_COMPLETE
             self.phase_time = 0.0
-            self.final_boss_started = False
-            self.rift_drive_cooldown = 0.0
-            self.phase_cloak_timer = 0.0
-            self.phase_cloak_cooldown = 0.0
-            return
-        if self.phase == StoryPhase.FINAL_BOSS:
-            self.final_boss_started = False
-            self.final_boss_phase = 1
-            self.fury_started = False
-            self.fury_boss_locked = False
+            self.final_boss_started = self.fury_started = self.fury_boss_locked = False
+            self.miniboss_spawn_index = 0
+            self.miniboss_drop = None
             self.minibosses_defeated.clear()
-            self.final_enemy_queue = []
-            self.final_minions.clear()
-            self.final_spawn_timer = 0.0
-            self.boss.health = self.boss.max_health = 32
-            self.boss_ai.reset()
-            self.shot_timer = self.final_shot_interval
-            self.phase_time = 0.0
-            self.rift_drive_cooldown = 0.0
-            self.phase_cloak_timer = 0.0
-            self.phase_cloak_cooldown = 0.0
+            self.recovered_upgrades.difference_update(('RIFT_DRIVE', 'SIEGE_CANNON', 'PHASE_CLOAK'))
+            self.rift_drive_cooldown = self.phase_cloak_timer = self.phase_cloak_cooldown = 0.0
             return
         self.spawned_objective_index = -1
         self.objective_progress = 0
