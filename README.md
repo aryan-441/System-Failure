@@ -10,9 +10,9 @@ As time progresses, the spaceship encounters a plethora of random malfunctions, 
 
 The game includes two distinct modes: Story Mode and Arcade Mode.
 
-**Game Modes**
+## Game Modes
 
-**1. Story Mode:**
+### 1. Story Mode:
 Story mode follows a spaceship pilot trying to survive an assault by a powerful enemy fleet. The fleet consists of numerous distinct spacecraft, including specialised combatants like rangers, bombers, and interceptors to formidable enemies known as Adaptive Cores. These ships track player movement and use this information to make strategic decisions. 
 
 The campaign begins with the player encountering an Adaptive Core complemented by several hostile spacecraft. The player is overwhelmed and their spaceship is destroyed, leaving behind only the cockpit. With several imperative ship components being scattered in the abyss of space, the ship begins experiencing System Failures. The player must begin collecting ship parts to rebuild their ship while continuing to defend themselves against progressively more dangerous attacks.
@@ -21,7 +21,7 @@ After defeating each of the six waves, the spaceship gradually gets reconstructe
 
 The player must confront The Collector while operating an inherently damaged spacecraft and overcoming different System Failures. With the collector defeated, a docking station becomes accessible. After everything the pilot has endured, his resilience has paid off, and he can finally return home.
 
-**Arcade Mode:**
+### Arcade Mode:
 The primary goal of Arcade Mode is for the player to achieve the highest possible High Score. Enemies continuously spawn, gradually increasing in frequency. The player must defeat them while managing limited ammo, avoiding damage, and adapting to changing System Failures.
 
 *Key Features*:
@@ -35,9 +35,9 @@ The primary goal of Arcade Mode is for the player to achieve the highest possibl
 
 
 
-**FEATURES:**
+## FEATURES:
 
-**1. Random Malfunctions:**
+### 1. Random Malfunctions:
 
    (I) Reversed Controls: The players' movement binds are reversed in function.
    
@@ -57,18 +57,18 @@ The primary goal of Arcade Mode is for the player to achieve the highest possibl
    
    (IX) Reactor Instability: Random bursts of energy push the ship off course.
 
-**2. Controls:**
+### 2. Controls:
 
    (I) W A S D / ARROW KEYS: Spaceship movement.
    (II) Left Click: Shooting.
    (III) Mouse: Aiming.
    (IV) R: Restarting the game once over.
 
-**3. Limited Ammunition:**
+### 3. Limited Ammunition:
 
  Ammunition is limited, with differing maximum bullet caps, starting bullets, and bullets earned per kill depending on game mode and difficulty. One bullet is consumed per shot. An additional recovery mechanism prevents the player from becoming inherently defenceless. They are granted 3 extra bullets- just enough to defeat one more enemy, granting them bonus ammo for killing said enemy.
 
-**4. Progressing Enemy Difficulty:**
+### 4. Progressing Enemy Difficulty:
 
   The game uses a dynamic enemy spawning system- enemies spawn at different edges of the map and move towards the player's spaceship. The spawn rate of enemies increases linearly as the game goes on. A health bar reflects how many shots are required to defeat enemies 
 
@@ -84,13 +84,13 @@ The primary goal of Arcade Mode is for the player to achieve the highest possibl
 
 Story Mode additionally features the Adaptive Cores and The Collector, both possessing specialised combat mechanics.
 
-**5. Player Health**
+### 5. Player Health
 
    The player's spaceship begins with 5 health points. Whenever an enemy collides with the spaceship, the player loses one health point. A short cooldown prevents enemies from inflicting repeated damage every frame.
    However, during a Shield Malfunction, collisions inflict two points of damage instead. When damage occurs, visual effects indicate the impact, including red particles, screen shake and a floating damage indicator displaying the amount of health lost.
    Once the player's health reaches zero, the game ends.
 
-**6. Audio and Visual Effects:**
+### 6. Audio and Visual Effects:
 
    A plethora of audio-visual effects have been integrated with this project to create an immersive, arcade-type experience, including the following:
 
@@ -119,7 +119,7 @@ Story Mode additionally features the Adaptive Cores and The Collector, both poss
   (XII) Custom HUDs (Heads-up Display) for Arcade and Story modes.
 
 
-### Difficulty Levels
+## Difficulty Levels
 
 | Setting | Easy | Medium | Hard |
 |---|---:|---:|---:|
@@ -132,7 +132,7 @@ Story Mode additionally features the Adaptive Cores and The Collector, both poss
 Difficulty also affects enemy spawn rates, weapon cooling, movement penalties and other gameplay parameters.
 
 
-### Menus
+## Menus
 
 | Control | Action |
 |---|---|
@@ -145,7 +145,7 @@ Difficulty also affects enemy spawn rates, weapon cooling, movement penalties an
 | Esc | Return to the previous menu |
 
 
-### Perk Shop
+## Perk Shop
 
 Arcade Mode includes a credit-based perk system that allows players to purchase upgrades for future runs. Players earn credits by defeating enemies, which can then be spent on upgrades to improve their spaceship's combat capabilities.
 
@@ -153,7 +153,7 @@ Players earn:
 - **10 credits** for defeating a regular enemy.
 - **20 credits** for defeating a Tank.
 
-## Available Perks
+### Available Perks
 
 | Perk | Cost | Effect |
 |---|---:|---|
@@ -201,7 +201,7 @@ The complete list of external Python packages needed to run the game is in [`req
 - **Pygame Community Edition (pygame-ce)** — graphics, animation, movement, collision detection, inputs, and audio.
 - **Python standard library** — state management, file handling, randomisation, and persistence.
 
-### Credits
+## Credits
 
 Development:
 1. Aryan Arora
