@@ -17,7 +17,11 @@ Story mode follows a spaceship pilot trying to survive an assault by a powerful 
 
 The campaign begins with the player encountering an Adaptive Core complemented by several hostile spacecraft. The player is overwhelmed and their spaceship is destroyed, leaving behind only the cockpit. With several imperative ship components being scattered in the abyss of space, the ship begins experiencing System Failures. The player must begin collecting ship parts to rebuild their ship while continuing to defend themselves against progressively more dangerous attacks.
 
-After defeating each of the six waves, the spaceship gradually gets reconstructed. After all six components have been recovered, the Adaptive Core returns with an army. The player must survive for 35 seconds. However, this survival does not mark the end of the story. Three powerful Adaptive Cores ambush the player, destroying their spaceship once again. The three cores combine with the spaceship's scattered wreckage to form **The Collector**: the final boss with periodic shields, changing attack patterns, and plenty of HP. 
+After defeating each of the six waves, the spaceship gradually gets reconstructed. After all six components have been recovered, the Adaptive Core returns with an army. However, this encounter is no longer merely a matter of survival. The Adaptive Core begins analysing the player's movements, using this information to anticipate their actions. As the battle progresses, it adopts increasingly aggressive combat strategies, eventually entering Fury Mode.
+
+During Fury Mode, the player encounters three specialised minibosses: Blink, Barrage and Flicker. Each possesses distinct combat capabilities and drops a unique component upon defeat. These components grant the player additional abilities, which prove useful in the battles that follow.
+
+Upon defeating the Adaptive Core, the player is given a brief moment of respite. However, this victory is short-lived. Two additional Adaptive Cores arrive, ambushing the player and destroying their spaceship once again. The three cores subsequently combine with the spaceship's scattered wreckage to form **The Collector**: the final boss with periodic shields, changing attack patterns, and plenty of HP.
 
 The player must confront The Collector while operating an inherently damaged spacecraft and overcoming different System Failures. With the collector defeated, a docking station becomes accessible. After everything the pilot has endured, his resilience has paid off, and he can finally return home.
 
@@ -63,6 +67,8 @@ The primary goal of Arcade Mode is for the player to achieve the highest possibl
    (II) Left Click: Shooting.
    (III) Mouse: Aiming.
    (IV) R: Restarting the game once over.
+   (V) Space: Activates Rift Drive once acquired in Story Mode.
+   (VI) Q: Activates Phase Cloak once acquired in Story Mode.
 
 ### 3. Limited Ammunition:
 
@@ -81,8 +87,23 @@ The primary goal of Arcade Mode is for the player to achieve the highest possibl
 | Ranger | 2 HP | Maintains its distance and attacks using ranged projectiles. |
 | Bomber | 1 HP | Fast-moving enemy that inflicts increased damage upon collision. |
 | Tank | 6 HP | Large, slow-moving enemy with significantly increased durability. |
+| Blink | Varies by difficulty | A specialised miniboss capable of rapidly repositioning itself, making its movements difficult to anticipate. |
+| Barrage | Varies by difficulty | A heavily armoured miniboss that attacks using concentrated bursts of projectiles. |
+| Flicker | Varies by difficulty | A miniboss capable of temporarily phasing out, making it considerably more difficult to hit. |
 
-Story Mode additionally features the Adaptive Cores and The Collector, both possessing specialised combat mechanics.
+Story Mode additionally features three specialised minibosses, the Adaptive Cores and The Collector, all possessing distinct combat mechanics.
+
+### Story Mode Upgrades:
+
+During the Adaptive Core encounter, defeating specialised minibosses allows the player to recover additional ship components. Each component grants a distinct combat ability.
+
+| Upgrade | Obtained From | Effect |
+|---|---|---|
+| Rift Drive | Blink | Allows the spaceship to perform a rapid dash, covering a distance of approximately 170 pixels. Activated using Space, with a cooldown of 5.5 seconds. |
+| Siege Cannon | Barrage | Allows projectiles to pierce two additional enemies. |
+| Phase Cloak | Flicker | Temporarily renders the spaceship invulnerable for 1.8 seconds. Activated using Q, with a cooldown of 10 seconds. |
+
+Unlike the purchasable perks available in Arcade Mode, these upgrades are obtained through Story Mode progression and are intended to assist the player in overcoming the final encounters.
 
 ### 5. Player Health
 
