@@ -1070,7 +1070,7 @@ while running:
     collision = False
 
     if (collector_fight and story.phase == StoryPhase.COLLECTOR_FIGHT
-            and story.collector.rect.colliderect(player.rect)):
+            and story.phase_cloak_timer <= 0 and story.collector.rect.colliderect(player.rect)):
         player.health = 0
         continue
 
