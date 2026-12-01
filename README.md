@@ -2,24 +2,59 @@
 
 **[Play System Failure on itch.io](https://systemfailuregame.itch.io/home)**
 
-System-Failure is a unique space-shooter game produced for the Haven Pune GameJam. 
+System-Failure is a unique space-shooter game produced for the Haven Pune GameJam (now improved for Hack Club Harvest).
 
 It is a 2D arcade game where the player controls a spaceship and has to defeat increasingly difficult waves of enemies. The user is constrained by 5 health points and limited ammunition.
 
 As time progresses, the spaceship encounters a plethora of random malfunctions, including reversed system controls, overheating weapons, or a weakened shield. The player must adapt to these challenges and 'bounce back', trying to achieve the highest possible score.
+
+The game includes two distinct modes: Story Mode and Arcade Mode.
+
+**Game Modes**
+
+**1. Story Mode:**
+Story mode follows a spaceship pilot trying to survive an assault by a powerful enemy fleet. The fleet consists of numerous distinct spacecraft, including specialised combatants like rangers, bombers, and interceptors to formidable enemies known as Adaptive Cores. These ships track player movement and use this information to make strategic decisions. 
+
+The campaign begins with the player encountering an Adaptive Core complemented by several hostile spacecraft. The player is overwhelmed and their spaceship is destroyed, leaving behind only the cockpit. With several imperative ship components being scattered in the abyss of space, the ship begins experiencing System Failures. The player must begin collecting ship parts to rebuild their ship while continuing to defend themselves against progressively more dangerous attacks.
+
+After defeating each of the six waves, the spaceship gradually gets reconstructed. After all six components have been recovered, the Adaptive Core returns with an army. The player must survive for 35 seconds. However, this survival does not mark the end of the story. Three powerful Adaptive Cores ambush the player, destroying their spaceship once again. The three cores combine with the spaceship's scattered wreckage to form **The Collector**: the final boss with periodic shields, changing attack patterns, and plenty of HP. 
+
+The player must confront The Collector while operating an inherently damaged spacecraft and overcoming different System Failures. With the collector defeated, a docking station becomes accessible. After everything the pilot has endured, his resilience has paid off, and he can finally return home.
+
+**Arcade Mode:**
+The primary goal of Arcade Mode is for the player to achieve the highest possible High Score. Enemies continuously spawn, gradually increasing in frequency. The player must defeat them while managing limited ammo, avoiding damage, and adapting to changing System Failures.
+
+*Key Features*:
+1. Endless survival gameplay.
+2. Multiple enemy variants with different speeds, movement patterns, attacks, and health.
+3. Nine possible System Failures.
+4. Limited ammunition with supplements for defeating enemies.
+5. Three selectable difficulty levels.
+6. Locally saved high scores for each difficulty.
+7. A credit system for purchasing combat perks.
+
+
 
 **FEATURES:**
 
 **1. Random Malfunctions:**
 
    (I) Reversed Controls: The players' movement binds are reversed in function.
+   
    (II)Recoil: The spaceship experiences recoil after shooting.
+   
    (III) Damaged Thrusters: Movement speed is halved.
+   
    (IV) Shield Malfunction: The player is twice as susceptible to enemy attacks.
+   
    (V) Weapon Overheating: The weapon accumulates heat and temporarily stops working.
+   
    (VI) Engine Stalling: The spaceship's engine stops working temporarily.
+   
    (VII) Targeting Glitch: Bullets deviate from their original trajectory.
+   
    (VIII) Engine Drift: The spaceship drifts arbitrarily.
+   
    (IX) Reactor Instability: Random bursts of energy push the ship off course.
 
 **2. Controls:**
@@ -31,12 +66,23 @@ As time progresses, the spaceship encounters a plethora of random malfunctions, 
 
 **3. Limited Ammunition:**
 
-  The player begins with 16 bullets. They earn a bonus of 4 bullets per kill, and the bullet cap is 24. One bullet is consumed per shot. An additional recovery mechanism prevents the player from becoming inherently defenceless. They are granted 3 extra bullets- just enough to defeat one more enemy, granting them bonus ammo for killing said enemy.
+ Ammunition is limited, with differing maximum bullet caps, starting bullets, and bullets earned per kill depending on game mode and difficulty. One bullet is consumed per shot. An additional recovery mechanism prevents the player from becoming inherently defenceless. They are granted 3 extra bullets- just enough to defeat one more enemy, granting them bonus ammo for killing said enemy.
 
 **4. Progressing Enemy Difficulty:**
 
-  The game uses a dynamic enemy spawning system- enemies spawn at different edges of the map and move towards the player's spaceship. The spawn rate of enemies increases linearly as the game goes on. Each enemy can be defeated with 3 shots. A health bar reflects how many shots are required to defeat them. There is a 50% chance that a boss spawns, with a cap of 1 boss per 20 seconds. Unlike regular enemies, a boss has 5 health points. The maximum number of enemies at a given point of time is limited to 9.
-   
+  The game uses a dynamic enemy spawning system- enemies spawn at different edges of the map and move towards the player's spaceship. The spawn rate of enemies increases linearly as the game goes on. A health bar reflects how many shots are required to defeat enemies 
+
+   The game has several enemy variants, each possessing a different combat strategy.
+
+| Enemy | Health | Behaviour |
+|---|---:|---|
+| Normal | 3 HP | Standard enemy that incessantly pursues the player. |
+| Interceptor | 2 HP | Small, fast-moving enemy designed to close distances quickly. |
+| Ranger | 2 HP | Maintains its distance and attacks using ranged projectiles. |
+| Bomber | 1 HP | Fast-moving enemy that inflicts increased damage upon collision. |
+| Tank | 6 HP | Large, slow-moving enemy with significantly increased durability. |
+
+Story Mode additionally features the Adaptive Cores and The Collector, both possessing specialised combat mechanics.
 
 **5. Player Health**
 
@@ -64,30 +110,73 @@ As time progresses, the spaceship encounters a plethora of random malfunctions, 
   
   (VIII) Animated warnings when system malfunctions occur.
   
-  (IX) Arcade sound effects for shooting, collisions, explosions, overheating, system warnings and game over.
+  (IX) Arcade sound effects for shooting, collisions, explosions, overheating, system warnings game over, etc.
+
+  (X) Boss shield effects for Adaptive Cores and The Collector.
+
+  (XI) The Collector's formation sequence.
+
+  (XII) Custom HUDs (Heads-up Display) for Arcade and Story modes.
+
+
+### Difficulty Levels
+
+| Setting | Easy | Medium | Hard |
+|---|---:|---:|---:|
+| Starting Health | 7 HP | 6 HP | 5 HP |
+| Starting Ammunition | 20 | 18 | 16 |
+| Maximum Ammunition | 20 | 18 | 16 |
+| Ammunition per Regular Kill | 5 | 3 | 3 |
+| Maximum Active Arcade Enemies | 5 | 6 | 8 |
+
+Difficulty also affects enemy spawn rates, weapon cooling, movement penalties and other gameplay parameters.
+
+
+### Menus
+
+| Control | Action |
+|---|---|
+| S | Select Story Mode |
+| A | Select Arcade Mode |
+| 1 / 2 / 3 | Select Easy / Medium / Hard difficulty |
+| Enter | Select default difficulty |
+| P | Open Perk Shop |
+| I | Open Perk Inventory |
+| Esc | Return to the previous menu |
+
+
+### Perk Shop
+
+Arcade Mode includes a credit-based perk system that allows players to purchase upgrades for future runs. Players earn credits by defeating enemies, which can then be spent on upgrades to improve their spaceship's combat capabilities.
+
+Players earn:
+- **10 credits** for defeating a regular enemy.
+- **20 credits** for defeating a Tank.
+
+## Available Perks
+
+| Perk | Cost | Effect |
+|---|---:|---|
+| Reinforced Hull | 120 CR | Increases maximum health by 1. |
+| Quick Loader | 180 CR | Reduces the delay between shots by 15%. |
+| Vector Thrusters | 160 CR | Increases movement speed by 12%. |
+| Pulse Rounds | 220 CR | Increases projectile damage by 1. |
+| Aegis Shield | 260 CR | Blocks incoming damage and recharges after 30 seconds. |
+| Singularity Rounds | 250 CR | Allows projectiles to pierce two additional enemies. |
+
+Purchased perks are stored in an inventory. Players can select one perk to activate for their next Arcade run. The selected perk is consumed when the run begins.
+
+The Perk Shop is exclusive to Arcade Mode.
 
 
 ## Requirements
 
 - **Python:** 3.12 was used during development. The repository does not require a separately installed Python framework.
+- **Python built-in Libraries:** Including the random module, math module, enum, etc.
 - **Third-party package:** `pygame-ce==2.5.8`, which is imported in the code as `pygame`.
 - **Project files:** keep the Python modules and `assets/` directory together.
 
-The complete list of external Python packages needed to run the game is in [`requirements.txt`](requirements.txt). The code also uses the following **Python standard-library modules**, which are already included with Python and must **not** be installed separately:
-
-| Built-in module | Used for |
-| --- | --- |
-| `collections` (`deque`) | Tracking recent events in boss AI |
-| `enum` (`Enum`, `auto`) | Story phases and states |
-| `json` | High-score and perk-shop data |
-| `math` | Angles and mathematical calculations |
-| `pathlib` | Asset and save-file paths |
-| `random` | Spawning and gameplay randomness |
-| `sys` | Program and system operations |
-| `tempfile` | Safe temporary save files |
-| `zipfile` | Extracting original asset packs with `prepare_resources.py` |
-
-Other imports such as `player`, `enemy`, `story_mode`, and `perk_shop` refer to local files in this repository, not pip packages.
+The complete list of external Python packages needed to run the game is in [`requirements.txt`](requirements.txt).
 
 ## How to Run
 
@@ -106,20 +195,20 @@ Other imports such as `player`, `enemy`, `story_mode`, and `perk_shop` refer to 
    python main.py
    ```
 
-On macOS or Linux, use `python3` instead of `python` if needed. On Windows, you can also use `py`. All game images and audio files should remain in the `assets/` directory.
-
-### Optional: HTML5 export
-
-`pygbag` is only needed when packaging the Pygame project for the web (for example, itch.io). It is **not** needed to run the game locally. Install it separately if you are making a browser build:
-
-```bash
-python -m pip install pygbag
-```
-
 ## Technologies Used
 
 - **Python** — game logic, object-oriented classes, file handling, and story states.
 - **Pygame Community Edition (pygame-ce)** — graphics, animation, movement, collision detection, inputs, and audio.
 - **Python standard library** — state management, file handling, randomisation, and persistence.
 
-Authored by: Aryan Arora
+### Credits
+
+Development:
+1. Aryan Arora
+2. Aarush Sahai
+
+Assets and Sound Effects:
+
+Kenney (graphics and audio): https://kenney.nl/
+MichaelAtOz (warning sound): https://freesound.org/people/MichaelAtOz/sounds/427961/
+
