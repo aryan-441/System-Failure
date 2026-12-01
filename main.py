@@ -748,7 +748,7 @@ while running:
     #spawner.spawn_interval = 1 / enemies_per_second
 
     # AUTOMATIC ENEMY SPAWNING
-    spawn_ready = story is None and spawner.update(dt, malfunction != 'NONE') 
+    spawn_ready = story is None and spawner.update(dt)
     if len(enemies) < max_enemies and spawn_ready:
             new_enemy = spawner.spawn()
             allow_boss = game_time >= 40 and game_time - last_boss_spawn >= ARCADE_TANK_COOLDOWN
