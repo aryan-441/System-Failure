@@ -48,9 +48,11 @@ def draw_menu_choice(rect, label, detail, shortcut, accent, label_font, detail_f
     pygame.draw.rect(screen, accent, (rect.x, rect.y, 5, rect.height))
 
     heading = label_font.render(label, True, (241, 247, 255))
-    subtitle = detail_font.render(detail, True, (183, 204, 222))
-    screen.blit(heading, heading.get_rect(midleft=(rect.x + 23, rect.centery - 10)))
-    screen.blit(subtitle, subtitle.get_rect(midleft=(rect.x + 24, rect.centery + 19)))
+    heading_y = rect.centery - 10 if detail else rect.centery
+    screen.blit(heading, heading.get_rect(midleft=(rect.x + 23, heading_y)))
+    if detail:
+        subtitle = detail_font.render(detail, True, (183, 204, 222))
+        screen.blit(subtitle, subtitle.get_rect(midleft=(rect.x + 24, rect.centery + 19)))
 
     keycap = pygame.Rect(0, 0, 39, 32)
     keycap.midright = (rect.right - 16, rect.centery)
@@ -88,9 +90,9 @@ def choose_difficulty(story_only=False, arcade_only=False):
     story_rect = pygame.Rect(WIDTH // 2 - 370, 250, 358, 144)
     arcade_rect = pygame.Rect(WIDTH // 2 + 12, 250, 358, 144)
     difficulties = (
-        ('easy', 'ROOKIE PILOT', (120, 220, 170), pygame.K_1),
-        ('medium', 'SPACE CADET', (130, 200, 255), pygame.K_2),
-        ('hard', 'SYSTEM FAILURE', (255, 120, 120), pygame.K_3)
+        ('easy', (120, 220, 170), pygame.K_1),
+        ('medium', (130, 200, 255), pygame.K_2),
+        ('hard', (255, 120, 120), pygame.K_3)
     )
     difficulty_rects = [pygame.Rect(WIDTH // 2 - 228, 198 + index * 76, 456, 65)
                         for index in range(len(difficulties))]
@@ -141,7 +143,7 @@ def choose_difficulty(story_only=False, arcade_only=False):
                 if is_key and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     audio.play('part_attached')
                     return mode, DEFAULT_DIFFICULTY
-                for rect, (name, _, _, key) in zip(difficulty_rects, difficulties):
+                for rect, (name, _, key) in zip(difficulty_rects, difficulties):
                     if (is_key and event.key == key) or (is_click and rect.collidepoint(event.pos)):
                         audio.play('part_attached')
                         return mode, name
@@ -166,8 +168,8 @@ def choose_difficulty(story_only=False, arcade_only=False):
                 screen.blit(heading, heading.get_rect(center=(WIDTH // 2, 105)))
                 screen.blit(prompt, prompt.get_rect(center=(WIDTH // 2, 151)))
 
-                for index, (rect, (name, detail, accent, _)) in enumerate(zip(difficulty_rects, difficulties), 1):
-                    draw_menu_choice(rect, name.upper(), detail, str(index), accent, difficulty_font,
+                for index, (rect, (name, accent, _)) in enumerate(zip(difficulty_rects, difficulties), 1):
+                    draw_menu_choice(rect, name.upper(), None, str(index), accent, difficulty_font,
                                      detail_font, rect.collidepoint(pointer))
 
                 back_colour = (255, 126, 143) if back_rect.collidepoint(pointer) else (183, 204, 222)
