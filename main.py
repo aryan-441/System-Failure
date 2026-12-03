@@ -276,7 +276,6 @@ player.health = difficulty['player_health'] + ('hull' in owned_perks)
 
 story = StoryMode(player, ship_sprites, story_difficulty) if story_selected else None
 enemies = story.opening_enemies(ship_sprites) if story else create_starting_enemies()
-minimum_health = 0
 
 if test_returning_cores:
     story.objective_index = len(story.objectives) - 1
@@ -597,6 +596,7 @@ while running:
         pygame.display.flip()
         continue
 
+    minimum_health = 0
     if story:
         if story.phase == StoryPhase.OPENING and story.phase_time == 0.0:
             effects.announce_objective('SURVIVE THE ASSAULT', 'Evade the Adaptive Core and its escorts')
