@@ -81,7 +81,7 @@ def purchase(data, perk):
         return False
     inventory = data['inventory'].copy()
     inventory[perk['id']] = inventory.get(perk['id'], 0) + 1
-    updated = dict(data, credits=data['credits'] - perk['cost'], inventory=inventory)
+    updated = dict(data, credits=data['credits'] - perk['cost'], inventory=inventory, selected=perk['id'])
     save(updated)
     data.update(updated, save_pending=False)
     return True
@@ -207,7 +207,7 @@ def open_perk_shop(screen, clock, background, shop_data, inventory=False):
                             else:
                                 status = 'Buy this perk in the shop first'
                         elif purchase(shop_data, perk):
-                            status = f"{perk['name']} added to inventory. Press I to select it."
+                            status = f"{perk['name']} equipped for your next Arcade run."
                         else:
                             status = 'Earn more credits in Arcade to buy this perk'
                     except OSError:

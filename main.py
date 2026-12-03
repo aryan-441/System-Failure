@@ -19,7 +19,7 @@ from arcade_audio import ArcadeAudio
 from enemy_spacing import separate_enemies
 from difficulty import DIFFICULTIES, DEFAULT_DIFFICULTY, ARCADE_TANK_COOLDOWN, ARCADE_TANK_CHANCE
 from story_mode import StoryMode, StoryPhase, RecoveryStep
-from story_visuals import draw_shield, draw_minion_arrival
+from story_visuals import StoryHUD, draw_shield, draw_minion_arrival
 import perk_shop
 
 try:
@@ -34,6 +34,7 @@ clock = pygame.time.Clock()
 ship_sprites = ShipSprites()
 background = SpaceBackground(WIDTH, HEIGHT)
 effects = ArcadeEffects()
+arcade_hud = StoryHUD()
 audio = ArcadeAudio()
 running = True
 shop_data = perk_shop.load_save()
@@ -47,15 +48,22 @@ def draw_menu_choice(rect, label, detail, shortcut, accent, label_font, detail_f
     pygame.draw.rect(screen, border, rect, 2)
     pygame.draw.rect(screen, accent, (rect.x, rect.y, 5, rect.height))
 
-    heading = label_font.render(label, True, (241, 247, 255))
-    heading_y = rect.centery - 10 if detail else rect.centery
-    screen.blit(heading, heading.get_rect(midleft=(rect.x + 23, heading_y)))
-    if detail:
-        subtitle = detail_font.render(detail, True, (183, 204, 222))
-        screen.blit(subtitle, subtitle.get_rect(midleft=(rect.x + 24, rect.centery + 19)))
-
     keycap = pygame.Rect(0, 0, 39, 32)
     keycap.midright = (rect.right - 16, rect.centery)
+    text_left = rect.x + 23
+    text_width = keycap.left - text_left - 12
+
+    def draw_label(text, font, colour, y):
+        surface = font.render(text, True, colour)
+        if surface.get_width() > text_width:
+            height = round(surface.get_height() * text_width / surface.get_width())
+            surface = pygame.transform.smoothscale(surface, (text_width, height))
+        screen.blit(surface, surface.get_rect(midleft=(text_left, y)))
+
+    draw_label(label, label_font, (241, 247, 255), rect.centery - 10 if detail else rect.centery)
+    if detail:
+        draw_label(detail, detail_font, (183, 204, 222), rect.centery + 19)
+
     pygame.draw.rect(screen, accent if hovered else (29, 46, 64), keycap)
     hint = detail_font.render(shortcut, True, (12, 25, 41) if hovered else accent)
     screen.blit(hint, hint.get_rect(center=keycap.center))
@@ -84,6 +92,7 @@ def activate_aegis():
 def choose_difficulty(story_only=False, arcade_only=False):
     mode = 'story' if story_only else 'arcade' if arcade_only else None
     title_font = pygame.font.Font(None, 96)
+    credit_font = pygame.font.Font(None, 18)
     mode_font = pygame.font.Font(None, 52)
     difficulty_font = pygame.font.Font(None, 37)
     detail_font = pygame.font.Font(None, 24)
@@ -156,7 +165,7 @@ def choose_difficulty(story_only=False, arcade_only=False):
                 subtitle = detail_font.render('B O U N C E   B A C K', True, (204, 225, 241))
                 screen.blit(title, title.get_rect(center=(WIDTH // 2, 118)))
                 screen.blit(subtitle, subtitle.get_rect(center=(WIDTH // 2, 177)))
-                draw_menu_choice(story_rect, 'STORY MODE', 'Rebuild your ship. Face the Core.', 'S',
+                draw_menu_choice(story_rect, 'STORY MODE', 'Rebuild your ship. Face the Collective.', 'S',
                                  (104, 227, 207), mode_font, detail_font, story_rect.collidepoint(pointer))
                 draw_menu_choice(arcade_rect, 'ARCADE MODE', 'Survive and chase a high score', 'A',
                                  (255, 126, 143), mode_font, detail_font, arcade_rect.collidepoint(pointer))
@@ -169,6 +178,8 @@ def choose_difficulty(story_only=False, arcade_only=False):
                 ):
                     line = detail_font.render(label, True, colour)
                     screen.blit(line, line.get_rect(center=(WIDTH // 2, y)))
+                credit = credit_font.render('By Aryan Arora and Aarush Sahai', True, (183, 204, 222))
+                screen.blit(credit, credit.get_rect(bottomright=(WIDTH - 16, HEIGHT - 3)))
             else:
                 title = detail_font.render('SYSTEM FAILURE', True, (255, 126, 143))
                 heading = mode_font.render(f'{mode.upper()} MODE', True, (241, 247, 255))
@@ -255,12 +266,14 @@ game_time = 0
 first_failure_started = False
 pending_malfunction = None
 game_over_sound_played = False
+out_of_ammo = False
 
 ammo = difficulty['starting_ammo']
 ammo_per_kill = difficulty['ammo_per_kill']
 max_ammo = 30 if story_selected else difficulty['max_ammo']
 
 empty_ammo_timer = 0
+emergency_ammo_used = False
 weapon_heat = 0
 max_weapon_heat = 100
 heat_per_shot = 10
@@ -382,6 +395,8 @@ while running:
     game_time += dt
     background.update(dt)  #bg updates after each line
     effects.update(dt)
+    if story is None:
+        arcade_hud.update_gains(dt)
     camera_offset = effects.camera_offset()
 
     while (event := pygame.event.poll()).type != pygame.NOEVENT:
@@ -391,7 +406,7 @@ while running:
         if event.type == pygame.KEYDOWN: #restarts
             mission_complete = story and story.phase == StoryPhase.VICTORY
             return_to_menu = event.key == pygame.K_ESCAPE
-            if story is None and player.health <= 0 and event.key in (pygame.K_p, pygame.K_i):
+            if story is None and (player.health <= 0 or out_of_ammo) and event.key in (pygame.K_p, pygame.K_i):
                 if not perk_shop.open_perk_shop(screen, clock, background, shop_data, inventory=event.key == pygame.K_i):
                     running = False
                     break
@@ -413,7 +428,7 @@ while running:
                 if selection[0] == 'back':
                     continue
             elif story:
-                if event.key == pygame.K_r and player.health <= 0 and game_over_sound_played:
+                if event.key == pygame.K_r and (player.health <= 0 or out_of_ammo) and game_over_sound_played:
                     was_final_boss = story.phase == StoryPhase.FINAL_BOSS
                     if story.phase != StoryPhase.COLLECTOR_FIGHT:
                         story.retry_wave()
@@ -424,7 +439,7 @@ while running:
                     bullets.clear()
                     enemy_bullets.clear()
                     weapon_heat = shot_timer = empty_ammo_timer = 0
-                    overheated = game_over_sound_played = False
+                    overheated = game_over_sound_played = out_of_ammo = False
                     stall_timer = 0
                     is_stalled = False
                     damage_timer = difficulty['damage_cooldown']
@@ -460,7 +475,7 @@ while running:
                     audio.play('core_shield')
                 #story.recover_part(event.key)
                 continue
-            if mission_complete or return_to_menu or (player.health <= 0 and event.key in (
+            if mission_complete or return_to_menu or ((player.health <= 0 or out_of_ammo) and event.key in (
                 pygame.K_r, pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_s
             )):
 
@@ -514,10 +529,11 @@ while running:
                 game_time = 0
                 first_failure_started = False
                 pending_malfunction = None
-                game_over_sound_played = False
+                game_over_sound_played = out_of_ammo = False
 
                 ammo = difficulty['starting_ammo']
                 empty_ammo_timer = 0
+                emergency_ammo_used = False
                 weapon_heat = 0
                 overheated = False
                 stall_timer = 0
@@ -531,6 +547,7 @@ while running:
                 spawner = create_spawner()
                 last_boss_spawn = 0
                 effects.reset()
+                arcade_hud.gains.clear()
 
     keys = pygame.key.get_pressed()
 
@@ -542,11 +559,11 @@ while running:
         pygame.display.flip()
         continue
 
-    if player.health <= 0:
+    if player.health <= 0 or out_of_ammo:
         screen.fill(BG_COLOUR)
         background.draw(screen)
 
-        if story and story.hull_loss_time < story.hull_loss_duration:
+        if story and not out_of_ammo and story.hull_loss_time < story.hull_loss_duration:
             story.animate_hull_loss(screen, player, dt, effects, audio)
             effects.draw(screen)
             pygame.display.flip()
@@ -559,7 +576,7 @@ while running:
                 owned_perks.clear()
 
         if story:
-            title = game_over_font.render('HULL LOST', True, (255, 105, 115))
+            title = game_over_font.render('OUT OF AMMO' if out_of_ammo else 'HULL LOST', True, (255, 105, 115))
             retry_text = ('R  Retry encounter     Esc  Main menu'
                           if story.phase in (StoryPhase.FINAL_BOSS, StoryPhase.COLLECTOR_FIGHT)
                           else f'R  Retry wave {story.objective_index + 1}     Esc  Main menu')
@@ -569,7 +586,7 @@ while running:
             pygame.display.flip()
             continue
 
-        title = game_over_font.render("SHIP DESTROYED", True, (255, 65, 85))
+        title = game_over_font.render("OUT OF AMMO" if out_of_ammo else "SHIP DESTROYED", True, (255, 65, 85))
         mode_display = small_font.render(
             f"DIFFICULTY: {difficulty_name.upper()}",
             True,
@@ -863,12 +880,15 @@ while running:
 
     collector_fight = story and story.phase == StoryPhase.COLLECTOR_FIGHT
     fury_fight = story and story.fury_boss_locked
-    if ammo == 0 and (collector_fight or fury_fight or len(bullets) == 0):
+    if not emergency_ammo_used and ammo == 0 and (collector_fight or fury_fight or not bullets):
         empty_ammo_timer += dt
 
         reload_delay = 1.6 if collector_fight or fury_fight else 5
         if empty_ammo_timer >= reload_delay:
             ammo = max(3, current_max_ammo // 8) if collector_fight else 3
+            emergency_ammo_used = True
+            if story is None:
+                arcade_hud.add_gain('AMMO', ammo)
             empty_ammo_timer = 0
             audio.play("ammo")
     else:
@@ -1044,8 +1064,7 @@ while running:
                     score += 100
                     previous_ammo = ammo
                     ammo = min(current_max_ammo, ammo + kill_ammo)
-                    if story:
-                        story.hud.add_gain('AMMO', ammo - previous_ammo)
+                    (story.hud if story else arcade_hud).add_gain('AMMO', ammo - previous_ammo)
 
                     if story and enemy is story.collector:
                         story.destroy_collector(enemies, bullets, enemy_bullets, player, effects)
@@ -1204,6 +1223,16 @@ while running:
 
     effects.draw(world_surface)
     screen.fill(BG_COLOUR)
+    # Give the final projectile and any earned ammo a chance to resolve first.
+    if player.health > 0 and ammo == 0 and emergency_ammo_used and not bullets:
+        needs_ammo = (story is None
+                      or story.phase == StoryPhase.COLLECTOR_FIGHT
+                      or (story.phase == StoryPhase.FINAL_BOSS and story.miniboss_drop is None)
+                      or (story.phase == StoryPhase.RECOVERY and story.recovery_step == RecoveryStep.OBJECTIVE))
+        if needs_ammo:
+            out_of_ammo = True
+            continue
+
     screen.blit(world_surface, camera_offset)
 
     if story:
@@ -1254,6 +1283,7 @@ while running:
     screen.blit(score_text, (20, 20))
     screen.blit(health_text, (20, 60))
     screen.blit(ammo_text, (20, 100))
+    arcade_hud.draw_gain(screen, 'AMMO', (130, 196, 253), (50 + ammo_text.get_width(), 137))
 
     difficulty_text = small_font.render(
         f"MODE: {difficulty_name.upper()}",

@@ -157,6 +157,15 @@ class StoryHUD:
         self.gains = {label: (amount, time - dt) for label, (amount, time) in self.gains.items()
                       if time > dt}
 
+    def draw_gain(self, screen, label, colour, origin):
+        if label in self.gains:
+            amount, time = self.gains[label]
+            gain = self.body.render(f'+{amount}', True, colour)
+            gain.set_alpha(round(255 * min(1, time / 0.35)))
+            x, y = origin
+            y -= round(14 * (1 - time / self.gain_duration))
+            screen.blit(gain, gain.get_rect(midbottom=(x, y)))
+
     def draw_victory(self, screen):
         screen.fill((8, 19, 34))
         for font, text, colour, y in (
@@ -242,7 +251,7 @@ class StoryHUD:
         wave = story.objective_index + 1
         if phase == 'CORE_NEUTRALISED':
             heading = 'ENCOUNTER   /   SYSTEM CORE'
-            title, detail = 'Core neutralised', 'Hostile signal lost'
+            title, detail = 'Adaptive Core destroyed', ''
             if story.phase_time >= story.core_reactivation_time:
                 title, detail = 'Signal restored', 'Core reactivating'
             accent = teal
@@ -375,12 +384,7 @@ class StoryHUD:
         self.meter(dock, 18, 'HULL', health, hp_limit, amber if health <= 2 else teal)
         self.meter(dock, 164, 'AMMO', ammo, ammo_limit, amber if ammo <= 3 else (130, 196, 253))
         for x, label, colour in ((18, 'HULL', teal), (164, 'AMMO', (130, 196, 253))):
-            if label in self.gains:
-                amount, time = self.gains[label]
-                gain = self.body.render(f'+{amount}', True, colour)
-                gain.set_alpha(round(255 * min(1, time / 0.35)))
-                y = HEIGHT - 52 - round(14 * (1 - time / self.gain_duration))
-                screen.blit(gain, gain.get_rect(midbottom=(x + 104, y)))
+            self.draw_gain(screen, label, colour, (x + 104, HEIGHT - 52))
         if recovery:
             dock.blit(self.label.render('COMPONENTS', True, muted), (318, 6))
             for index, part in enumerate(story.ship.parts[1:]):

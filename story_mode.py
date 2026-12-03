@@ -855,7 +855,7 @@ class StoryMode:
                 self.final_enemy_queue.clear()
                 self.module_notice_timer = 0.0
                 effects.enemy_destroyed(self.boss)
-                effects.announce_objective('ADAPTIVE CORE NEUTRALISED', 'Hostile signal lost')
+                effects.announce_objective('ADAPTIVE CORE DESTROYED', '')
                 audio.play('wave_clear')
                 return True
             if self.phase == StoryPhase.OPENING and self.boss.health <= 2:
@@ -1046,10 +1046,13 @@ class StoryMode:
                          (45, HEIGHT // 2), (WIDTH - 70, 70),
                          (WIDTH // 2, HEIGHT - 45), (70, 70),
                          (WIDTH - 45, HEIGHT // 2), (70, HEIGHT - 70)]
-            index = self.core_spawn_index % len(positions)
-            positions = positions[index:] + positions[:index]
-            x, y = next((point for point in positions if player.position.distance_to(point) >= 140), positions[0])
-            self.core_spawn_index += positions.index((x, y)) + 1
+            start = self.core_spawn_index % len(positions)
+            offsets = range(len(positions))
+            offset = next((offset for offset in offsets
+                           if player.position.distance_to(positions[(start + offset) % len(positions)]) >= 140), 0)
+            chosen = (start + offset) % len(positions)
+            x, y = positions[chosen]
+            self.core_spawn_index = (chosen + 1) % len(positions)
         enemy = Enemy(x, y, kind)
         ship_sprites.prepare_enemy(enemy, allow_boss=False)
         return enemy
