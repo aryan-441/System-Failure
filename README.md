@@ -4,7 +4,7 @@
 
 System-Failure is a unique space-shooter game produced for the Haven Pune GameJam (now improved for Hack Club Harvest).
 
-It is a 2D arcade game where the player controls a spaceship and has to defeat increasingly difficult waves of enemies. The user is constrained by 5 health points and limited ammunition.
+It is a 2D arcade game where the player controls a spaceship and has to defeat increasingly difficult waves of enemies. The user is constrained by finite health points and limited ammunition.
 
 As time progresses, the spaceship encounters a plethora of random malfunctions, including reversed system controls, overheating weapons, or a weakened shield. The player must adapt to these challenges and 'bounce back', trying to achieve the highest possible score.
 
