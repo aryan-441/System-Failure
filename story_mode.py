@@ -11,7 +11,7 @@ from difficulty import STORY_DIFFICULTIES
 from story_visuals import StoryHUD, scatter_wreckage, draw_shield, draw_gun_charge, draw_collector_assembly
 from enemy import Enemy
 from settings import WIDTH, HEIGHT
-from ship_parts import ModularShip, load_explosion_frames
+from ship_parts import EXPLOSION_FRAME_TIME, ModularShip, load_explosion_frames
 
 class StoryPhase(Enum):
     OPENING = auto()
@@ -25,6 +25,7 @@ class StoryPhase(Enum):
     SECOND_DEFEAT = auto()
     COLLECTOR_FORMATION = auto()
     COLLECTOR_FIGHT = auto()
+    COLLECTOR_DEFEAT = auto()
     RETURN_TO_BASE = auto()
     DOCKING = auto()
 
@@ -65,7 +66,7 @@ class StoryMode:
     returning_damage_cooldown = 2.2
     defeat_duration = 2.15
     scatter_duration = 0.95
-    explosion_frame_time = 0.048
+    explosion_frame_time = EXPLOSION_FRAME_TIME
     assembled_hitbox = (64, 64)
     cockpit_hitbox = (44, 44)
     collector_speeds = (56, 77, 100)
@@ -81,6 +82,13 @@ class StoryMode:
                         ('WEAPON_OVERHEATING', 'ENGINE_STALLING', 'TARGETING_GLITCH'),
                         ('REVERSED', 'SHIELD_MALFUNCTION', 'ENGINE_STALLING', 'WEAPON_OVERHEATING'))
     collector_player_start = (WIDTH // 2, HEIGHT - 100)
+    collector_defeat_duration = 1.25
+    collector_defeat_blasts = (
+        (0.0, (-36, 8), 1.2),
+        (0.16, (36, 8), 1.5),
+        (0.30, (0, -27), 1.35),
+        (0.43, (0, 0), 2.7),
+    )
     dock_align_duration = 1.3
     dock_fade_duration = 0.8
 
@@ -231,7 +239,10 @@ class StoryMode:
         self.collector_fragment_starts = []
     @property #decorator- allows controls_enabled to behave like an attribute instead of a method
     def controls_enabled(self):
-        return self.phase not in (StoryPhase.SCRIPTED_DEFEAT, StoryPhase.VICTORY, StoryPhase.CORE_NEUTRALISED, StoryPhase.SECOND_DEFEAT, StoryPhase.COLLECTOR_FORMATION, StoryPhase.DOCKING)
+        return self.phase not in (StoryPhase.SCRIPTED_DEFEAT, StoryPhase.VICTORY,
+                                  StoryPhase.CORE_NEUTRALISED, StoryPhase.SECOND_DEFEAT,
+                                  StoryPhase.COLLECTOR_FORMATION, StoryPhase.COLLECTOR_DEFEAT,
+                                  StoryPhase.DOCKING)
     
 
     def advance(self, dt, effects, audio):
@@ -254,7 +265,18 @@ class StoryMode:
         if self.phase == StoryPhase.SECOND_DEFEAT and self.phase_time >= self.defeat_duration:
             self.phase = StoryPhase.COLLECTOR_FORMATION
             self.phase_time = 0.0
-        if self.phase == StoryPhase.RETURN_TO_BASE and self.phase_time >= self.survival_retreat_duration:
+        if self.phase == StoryPhase.COLLECTOR_DEFEAT:
+            if self.phase_time - dt < self.collector_defeat_blasts[-1][0] <= self.phase_time:
+                effects.sparks(self.collector.position, 36, (255, 189, 85))
+                effects.shake = max(effects.shake, 14)
+                audio.play('enemy_down')
+            if self.phase_time >= self.collector_defeat_duration:
+                self.phase = StoryPhase.RETURN_TO_BASE
+                self.phase_time -= self.collector_defeat_duration
+                effects.announce_objective('COLLECTOR DESTROYED', 'Return to base')
+                audio.play('wave_clear')
+        if (self.phase == StoryPhase.RETURN_TO_BASE
+                and self.phase_time + self.collector_defeat_duration >= self.survival_retreat_duration):
             self.departing_ships.clear()
 
     def opening_enemies(self, sprites):
@@ -681,8 +703,8 @@ class StoryMode:
                 pygame.draw.line(surface, (255, 180, 75), muzzle, muzzle + direction * (10 + 20 * progress), 3)
                 pygame.draw.circle(surface, (255, 236, 157), muzzle, 3 + round(3 * progress))
 
-    def destroy_collector(self, enemies, bullets, enemy_bullets, player, effects, audio):
-        self.phase = StoryPhase.RETURN_TO_BASE
+    def destroy_collector(self, enemies, bullets, enemy_bullets, player, effects):
+        self.phase = StoryPhase.COLLECTOR_DEFEAT
         self.collector_entry_times.clear()
         self.phase_time = 0.0
         self.active_debuffs.clear()
@@ -695,11 +717,10 @@ class StoryMode:
         self.wreckage = scatter_wreckage(self.collector.ship_image, self.collector.position, 0)
         if player.position.x > WIDTH / 2:
             self.dock_position.x = 80
-        self.module_notice = 'COLLECTOR DESTROYED'
-        self.module_notice_timer = 2.0
-        effects.announce_objective('COLLECTOR DESTROYED', 'Return to base')
+        player.recoil_velocity.update(0, 0)
+        self.module_notice_timer = 0.0
+        effects.banner_timer = 0.0
         effects.shake = max(effects.shake, 10)
-        audio.play('wave_clear')
 
     @property
     def dock_beacon(self):
@@ -1130,10 +1151,14 @@ class StoryMode:
                     self.hud.draw_part_marker(surface, part.position, self.ship.centre, self.phase_time, unlocked)
         if self.phase in (StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
             self.draw_dock(surface)
-            if self.phase == StoryPhase.RETURN_TO_BASE:
-                self.draw_explosion(surface, self.collector.position, self.phase_time)
-                self.hud.draw_departure(surface, self.departing_ships, self.phase_time, direction=-1)
-        if self.phase in (StoryPhase.COLLECTOR_FIGHT, StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING, StoryPhase.VICTORY):
+        if self.phase == StoryPhase.COLLECTOR_DEFEAT:
+            self.draw_collector_defeat(surface)
+            self.hud.draw_departure(surface, self.departing_ships, self.phase_time, direction=-1)
+        elif self.phase == StoryPhase.RETURN_TO_BASE:
+            retreat_time = self.phase_time + self.collector_defeat_duration
+            self.hud.draw_departure(surface, self.departing_ships, retreat_time, direction=-1)
+        if self.phase in (StoryPhase.COLLECTOR_FIGHT, StoryPhase.COLLECTOR_DEFEAT,
+                          StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING, StoryPhase.VICTORY):
             self.ship.parts[0].draw(surface)
             return
         else:
@@ -1179,10 +1204,33 @@ class StoryMode:
                 surface.blit(image, self.boss.rect)
                 draw_shield(surface, self.boss.rect.center, self.phase_time, 0.6)
 
-    def draw_explosion(self, surface, position, age):
+    def draw_collector_defeat(self, surface):
+        centre = self.collector.position
+        age = self.phase_time
+        final_blast_age = age - self.collector_defeat_blasts[-1][0]
+        if final_blast_age < 0:
+            hull = pygame.transform.smoothscale(self.collector.ship_image, (150, 150))
+            hull.set_alpha(round(255 * -final_blast_age / self.collector_defeat_blasts[-1][0]))
+            surface.blit(hull, hull.get_rect(center=centre))
+        elif final_blast_age < 0.55:
+            progress = final_blast_age / 0.55
+            radius = round(38 + 155 * progress)
+            shockwave = pygame.Surface((radius * 2 + 2, radius * 2 + 2), pygame.SRCALPHA)
+            pygame.draw.circle(shockwave, (255, 206, 140, round(215 * (1 - progress))),
+                               (radius + 1, radius + 1), radius, max(1, round(5 * (1 - progress))))
+            surface.blit(shockwave, shockwave.get_rect(center=centre))
+
+        for delay, offset, scale in self.collector_defeat_blasts:
+            self.draw_explosion(surface, centre + pygame.Vector2(offset), age - delay, scale)
+
+    def draw_explosion(self, surface, position, age, scale=1):
+        if age < 0:
+            return
         frame = int(age / self.explosion_frame_time)
         if frame < len(self.explosion_frames):
             image = self.explosion_frames[frame]
+            if scale != 1:
+                image = pygame.transform.smoothscale_by(image, scale)
             surface.blit(image, image.get_rect(center=position))
 
     def animate_hull_loss(self, surface, player, dt, effects, audio):
@@ -1208,7 +1256,8 @@ class StoryMode:
     def resource_limits(self, health_limit, ammo_limit):
         if 'REINFORCED_ARMOUR' in self.recovered_upgrades:
             health_limit += 1
-        if self.phase in (StoryPhase.COLLECTOR_FIGHT, StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
+        if self.phase in (StoryPhase.COLLECTOR_FIGHT, StoryPhase.COLLECTOR_DEFEAT,
+                          StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
             health_limit = min(health_limit, self.difficulty_settings['collector_cockpit_health'])
             ammo_limit = max(ammo_limit, math.ceil(self.collector.max_health * self.difficulty_settings['collector_ammo_per_hp']))
         elif self.phase in (StoryPhase.FINAL_BOSS, StoryPhase.CORE_NEUTRALISED,
@@ -1221,7 +1270,7 @@ class StoryMode:
     def progress_percent(self):
         if self.phase == StoryPhase.VICTORY:
             return 100
-        if self.phase in (StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
+        if self.phase in (StoryPhase.COLLECTOR_DEFEAT, StoryPhase.RETURN_TO_BASE, StoryPhase.DOCKING):
             return 99
         if self.phase == StoryPhase.COLLECTOR_FIGHT:
             return 88 + int(10 * (1 - self.collector.health / self.collector.max_health))

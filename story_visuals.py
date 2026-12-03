@@ -268,6 +268,10 @@ class StoryHUD:
             shield = 'SHIELD ACTIVE' if story.collector_shielded else 'SHIELD CHARGING' if story.collector_shield_charging else 'SHIELD DOWN'
             detail = f'Phase {story.collector_phase}   /   {shield}'
             accent = (255,105,130)
+        elif phase == 'COLLECTOR_DEFEAT':
+            heading = 'FINAL ENCOUNTER   /   THE COLLECTOR'
+            title, detail = 'Collector destroyed', ''
+            accent = teal
         elif phase in ('RETURN_TO_BASE', 'DOCKING'):
             heading = 'EXTRACTION   /   HOME STATION'
             if phase == 'RETURN_TO_BASE':

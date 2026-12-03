@@ -1039,7 +1039,7 @@ while running:
                         story.hud.add_gain('AMMO', ammo - previous_ammo)
 
                     if story and enemy is story.collector:
-                        story.destroy_collector(enemies, bullets, enemy_bullets, player, effects, audio)
+                        story.destroy_collector(enemies, bullets, enemy_bullets, player, effects)
                         break
                     if story is None and score > high_score:
                         new_record = True

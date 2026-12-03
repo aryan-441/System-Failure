@@ -6,6 +6,8 @@ import pygame
 from pathlib import Path
 from effects import ArcadeEffects
 
+EXPLOSION_FRAME_TIME = 0.0768
+
 
 class ShipPart:
 
@@ -216,18 +218,21 @@ def load_explosion_frames():
     )
     explosion_sheet = pygame.image.load(str(explosion_path)).convert_alpha()
     frame_size = explosion_sheet.get_height() #works cuz frames are square
-    frame_count = explosion_sheet.get_width() // frame_size
+    frame_width = 128
+    frame_count = explosion_sheet.get_width() // frame_width
 
     explosion_frames = []
     for i in range(frame_count):
         frame_rect = pygame.Rect(
-            i * frame_size,
+            i * frame_width,
             0,
-            frame_size,
+            frame_width,
             frame_size,
         )
-        frame = explosion_sheet.subsurface(frame_rect).copy()
-        frame = pygame.transform.scale(frame,(80,80))
+        sprite = explosion_sheet.subsurface(frame_rect)
+        scaled_height = round(frame_size * frame_size / frame_width)
+        frame = pygame.Surface((frame_size, frame_size), pygame.SRCALPHA)
+        frame.blit(pygame.transform.scale(sprite, (frame_size, scaled_height)), (0, 0))
 
         explosion_frames.append(frame)
     return explosion_frames
@@ -292,7 +297,7 @@ if __name__ == '__main__':
 
     explosion_frames = load_explosion_frames()
     explosion_age = None
-    explosion_frame_time = 0.048
+    explosion_frame_time = EXPLOSION_FRAME_TIME
 
 
     path = Path(__file__).parent / 'assets' / 'images' / 'player' / 'player_ship_blue.png'
