@@ -558,7 +558,7 @@ while running:
             pygame.display.flip()
             continue
 
-        title = game_over_font.render("SYSTEM FAILURE", True, (255, 65, 85))
+        title = game_over_font.render("SHIP DESTROYED", True, (255, 65, 85))
         mode_display = small_font.render(
             f"DIFFICULTY: {difficulty_name.upper()}",
             True,

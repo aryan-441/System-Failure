@@ -309,11 +309,10 @@ class StoryMode:
 
         cores = self.create_returning_cores(ship_sprites, player)
         enemies.extend(cores)
-        self.module_notice = 'CORE REACTIVATED  +  TWO REINFORCEMENTS'
         cores[0].shield_flash = 0.6
-        self.module_notice_timer = 4.0
+        self.module_notice_timer = 0.0
 
-        effects.announce_objective("CRITICAL THREAT", 'Original Core online. Two reinforcements detected.')
+        effects.announce_objective("CRITICAL THREAT", 'The original core is back, and it brought friends')
         audio.play('boss_spawn')
 
     def track_returning_player(self, dt, player):
