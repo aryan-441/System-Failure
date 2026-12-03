@@ -160,6 +160,15 @@ def choose_difficulty(story_only=False, arcade_only=False):
                                  (104, 227, 207), mode_font, detail_font, story_rect.collidepoint(pointer))
                 draw_menu_choice(arcade_rect, 'ARCADE MODE', 'Survive and chase a high score', 'A',
                                  (255, 126, 143), mode_font, detail_font, arcade_rect.collidepoint(pointer))
+                controls = pygame.Rect(110, 443, 740, 76)
+                pygame.draw.rect(screen, (12, 25, 41), controls)
+                for y, label, colour in (
+                    (456, 'CONTROLS', (104, 227, 207)),
+                    (480, 'WASD or arrows: move    |    Mouse: aim    |    Hold left click: fire', (241, 247, 255)),
+                    (504, 'Esc: mode menu    |    Story unlocks: Space for Rift Drive, Q for Phase Cloak', (183, 204, 222)),
+                ):
+                    line = detail_font.render(label, True, colour)
+                    screen.blit(line, line.get_rect(center=(WIDTH // 2, y)))
             else:
                 title = detail_font.render('SYSTEM FAILURE', True, (255, 126, 143))
                 heading = mode_font.render(f'{mode.upper()} MODE', True, (241, 247, 255))
